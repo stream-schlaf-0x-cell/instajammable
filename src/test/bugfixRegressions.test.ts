@@ -214,31 +214,84 @@ test('Chaos state, mode, drift clamping, drag pause, and FX chain master toggle 
 
 test('applyArrangement keeps user melody audible across sections and mutes drums in breakdown/silent', () => {
   const session = createSession('dusty-keys', 42);
+  session.outputMode = 'midi';
+  session.swing = 0;
   const engine = new JamEngine(session);
+  engine.toggleSequencer(false);
+  const internal = engine as unknown as {
+    audio: { getTime: () => number; ctx: { currentTime: number }; setVolume: () => void };
+    running: boolean;
+    events: Array<{ layerId: string }>;
+    processStep: (ctx: { step: number; subStep: number; bar: number; beat: number; time: number; perfTime: number; bpm: number; swing: number; swingOffset: number }) => void;
+    pads: Map<string, { triggerNote: () => void; stopAllVoices: () => void; fadeOutAll: () => void; updateParams: () => void; getActiveVoiceCount: () => { sounding: number; releasing: number } }>;
+    secondaryPads: Map<string, { triggerNote: () => void; stopAllVoices: () => void; fadeOutAll: () => void; updateParams: () => void; getActiveVoiceCount: () => { sounding: number; releasing: number } }>;
+  };
+  let now = 0;
+  internal.audio = { getTime: () => now, ctx: { currentTime: now }, setVolume() {} };
+  for (const l of engine.getState().layers) {
+    const stub = { triggerNote() {}, stopAllVoices() {}, fadeOutAll() {}, updateParams() {}, getActiveVoiceCount: () => ({ sounding: 0, releasing: 0 }) };
+    internal.pads.set(l.id, stub);
+    internal.secondaryPads.set(l.id, stub);
+  }
+  const runSteps = (count: number) => {
+    internal.events = [];
+    internal.running = true;
+    for (let step = 0; step < count; step++) {
+      now = step * 0.18;
+      internal.processStep({ step, subStep: step % 16, bar: Math.floor(step / 16), beat: Math.floor((step % 16) / 4), time: now + 0.01, perfTime: now * 1000, bpm: session.bpm, swing: 0, swingOffset: 0 });
+    }
+    internal.running = false;
+    return internal.events;
+  };
+
   const melody = () => engine.getState().layers.find(l => l.role === 'melody')!;
   const kick = () => engine.getState().layers.find(l => l.id === 'kick')!;
-
   assert.equal(melody().muted, false);
+  assert.equal(kick().muted, false);
 
   engine.applyArrangement('breakdown');
-  assert.equal(melody().muted, false, 'melody stream stays present during breakdown');
-  assert.equal(kick().muted, true);
+  assert.equal(melody().muted, false, 'manual mute flag untouched in breakdown');
+  assert.equal(kick().muted, false, 'manual mute flag untouched in breakdown');
+  assert.ok(engine.getArrangementMix().melody.targetGain > 0);
+  assert.equal(engine.getArrangementMix().kick.targetGain, 0);
+  const breakdownEvents = runSteps(32);
+  assert.ok(!breakdownEvents.some(e => e.layerId === 'kick'), 'kick stops triggering in breakdown');
 
   engine.applyArrangement('groove');
   assert.equal(melody().muted, false);
   assert.equal(kick().muted, false);
+  assert.equal(engine.getArrangementMix().kick.targetGain, 1);
+  assert.ok(engine.getArrangementMix().melody.targetGain > 0);
+  const grooveEvents = runSteps(32);
+  assert.ok(grooveEvents.some(e => e.layerId === 'kick'), 'kick triggers in groove');
 
   engine.applyArrangement('buildup');
-  assert.equal(melody().muted, false, 'melody stream stays present during buildup');
+  assert.equal(melody().muted, false);
+  assert.equal(kick().muted, false);
+  assert.equal(engine.getArrangementMix().kick.targetGain, 0);
+  assert.equal(engine.getArrangementMix().melody.targetGain, 0);
+  const buildupEvents = runSteps(32);
+  assert.ok(!buildupEvents.some(e => e.layerId === 'kick'), 'kick pauses in buildup');
+  assert.ok(!buildupEvents.some(e => e.layerId === 'melody'), 'melody pauses in buildup');
 
   engine.applyArrangement('chorus');
   assert.equal(melody().muted, false);
+  assert.equal(kick().muted, false);
+  assert.equal(engine.getArrangementMix().kick.targetGain, 1);
+  assert.equal(engine.getArrangementMix().melody.targetGain, 1);
+  const chorusEvents = runSteps(32);
+  assert.ok(chorusEvents.some(e => e.layerId === 'kick'), 'kick triggers in chorus');
 
   engine.applyArrangement('silent');
-  assert.equal(melody().muted, false, 'melody stays enabled unless explicitly muted by user');
-  assert.equal(kick().muted, true);
+  assert.equal(melody().muted, false);
+  assert.equal(kick().muted, false);
+  assert.equal(engine.getArrangementMix().kick.targetGain, 0);
+  assert.equal(engine.getArrangementMix().melody.targetGain, 0);
+  const silentEvents = runSteps(32);
+  assert.ok(!silentEvents.some(e => e.layerId === 'kick'), 'kick stops triggering in silent');
+  assert.ok(!silentEvents.some(e => e.layerId === 'melody'), 'melody pauses in silent');
 
-  // Locked muted melody stays muted when applyArrangement runs
+  // Locked muted melody stays muted when applyArrangement runs and keeps neutral arrangementMix
   const lockedSession = createSession('dusty-keys', 42);
   const lockedMelody = lockedSession.layers.find(l => l.role === 'melody')!;
   lockedMelody.locked = true;
@@ -246,6 +299,7 @@ test('applyArrangement keeps user melody audible across sections and mutes drums
   const lockedEngine = new JamEngine(lockedSession);
   lockedEngine.applyArrangement('chorus');
   assert.equal(lockedEngine.getState().layers.find(l => l.role === 'melody')!.muted, true);
+  assert.deepEqual(lockedEngine.getArrangementMix().melody, { gain: 1, targetGain: 1, densityOffset: 0 });
 });
 
 test('ambientPatch applies warmth breathing even when custom audioPatch.filterCutoff is configured', () => {

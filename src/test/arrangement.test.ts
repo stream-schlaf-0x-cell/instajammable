@@ -8,7 +8,7 @@ test('Arrangement actions update layer states, volumes and macros live', () => {
   const engine = new JamEngine(createSession('moss-pulse'));
   assert.equal(engine.getState().macroAutomationEnabled, false);
 
-  // Set user-configured mixer faders and manually mute snare
+  // Set user-configured mixer faders and manual mute on snare
   engine.updateLayer('kick', { volume: 0.33 });
   engine.updateLayer('bass', { volume: 0.77 });
   engine.updateLayer('melody', { volume: 0.68 });
@@ -16,77 +16,103 @@ test('Arrangement actions update layer states, volumes and macros live', () => {
   engine.updateLayer('snare', { muted: true });
 
   const expectedVolumes = { kick: 0.33, bass: 0.77, melody: 0.68, chords: 0.29 };
+  const initialDensities = Object.fromEntries(engine.getState().layers.map(l => [l.id, l.settings.density]));
+  const initialMutes = Object.fromEntries(engine.getState().layers.map(l => [l.id, l.muted]));
   const initialMacros = { ...engine.getState().macros };
 
-  const assertVolumesAndMacrosUnchanged = (label: string) => {
+  const assertUserSettingsUntouched = (label: string) => {
     const s = engine.getState();
     for (const [id, vol] of Object.entries(expectedVolumes)) {
       assert.equal(s.layers.find(l => l.id === id)!.volume, vol, `${id} volume preserved during ${label}`);
     }
+    for (const layer of s.layers) {
+      assert.equal(layer.muted, initialMutes[layer.id], `${layer.id} mute unchanged during ${label}`);
+      assert.equal(layer.settings.density, initialDensities[layer.id], `${layer.id} base density unchanged during ${label}`);
+    }
     assert.deepEqual(s.macros, initialMacros, `macros unchanged during ${label} when macroAutomationEnabled is false`);
-    assert.equal(s.layers.find(l => l.id === 'snare')!.muted, true, `manually muted snare stays muted during ${label}`);
   };
 
-  // 1. Chorus: preserves user volumes, macros, and manual mutes by default
+  // 1. Chorus: full energy + chord/melody density lifts via arrangementMix
   engine.applyArrangement('chorus');
-  let session = engine.getState();
-  let pos = engine.getPosition();
-  assert.equal(pos.arrangementSection, 'chorus');
-  assert.equal(session.layers.find(l => l.id === 'kick')!.muted, false);
-  assertVolumesAndMacrosUnchanged('chorus');
+  assert.equal(engine.getPosition().arrangementSection, 'chorus');
+  assertUserSettingsUntouched('chorus');
+  let mix = engine.getArrangementMix();
+  assert.deepEqual(mix.kick, { gain: 1, targetGain: 1, densityOffset: 0 });
+  assert.deepEqual(mix.chords, { gain: 1, targetGain: 1, densityOffset: 0.18 });
+  assert.deepEqual(mix.melody, { gain: 1, targetGain: 1, densityOffset: 0.20 });
+  assert.deepEqual(mix.drone, { gain: 0.90, targetGain: 0.90, densityOffset: 0 });
+  assert.deepEqual(mix.perc, { gain: 1, targetGain: 1, densityOffset: 0 });
 
-  // 2. Breakdown: mutes active drums, keeps manually muted snare muted, preserves volumes & macros
+  // 2. Breakdown: kick/snare 0, sparse hats/perc, bass 0.50, melody 0.60, chords/drone 1.0
   engine.applyArrangement('breakdown');
-  session = engine.getState();
-  pos = engine.getPosition();
-  assert.equal(pos.arrangementSection, 'breakdown');
-  for (const layer of session.layers.filter(l => l.role === 'drum')) {
-    assert.equal(layer.muted, true, `${layer.id} is muted in breakdown`);
-  }
-  assert.equal(session.layers.find(l => l.role === 'chords')!.muted, false, 'chords stay sounding in breakdown');
-  assertVolumesAndMacrosUnchanged('breakdown');
+  assert.equal(engine.getPosition().arrangementSection, 'breakdown');
+  assertUserSettingsUntouched('breakdown');
+  mix = engine.getArrangementMix();
+  assert.deepEqual(mix.kick, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.snare, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.hihat, { gain: 0.30, targetGain: 0.30, densityOffset: -0.35 });
+  assert.deepEqual(mix.perc, { gain: 0.40, targetGain: 0.40, densityOffset: -0.30 });
+  assert.deepEqual(mix.bass, { gain: 0.50, targetGain: 0.50, densityOffset: -0.25 });
+  assert.deepEqual(mix.melody, { gain: 0.60, targetGain: 0.60, densityOffset: -0.25 });
+  assert.deepEqual(mix.chords, { gain: 1, targetGain: 1, densityOffset: 0 });
+  assert.deepEqual(mix.drone, { gain: 1, targetGain: 1, densityOffset: 0 });
 
-  // 3. Silent: intimate ambient part, drums muted, volumes & macros preserved
+  // 3. Silent: drums/bass/melody 0, chords 0.45 (-0.45 densityOffset), drone 1.0
   engine.applyArrangement('silent');
-  session = engine.getState();
-  pos = engine.getPosition();
-  assert.equal(pos.arrangementSection, 'silent');
-  for (const layer of session.layers.filter(l => l.role === 'drum')) {
-    assert.equal(layer.muted, true, `${layer.id} is muted in silent part`);
-  }
-  assertVolumesAndMacrosUnchanged('silent');
+  assert.equal(engine.getPosition().arrangementSection, 'silent');
+  assertUserSettingsUntouched('silent');
+  mix = engine.getArrangementMix();
+  assert.deepEqual(mix.kick, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.snare, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.hihat, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.perc, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.bass, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.chords, { gain: 0.45, targetGain: 0.45, densityOffset: -0.45 });
+  assert.deepEqual(mix.melody, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.drone, { gain: 1, targetGain: 1, densityOffset: 0 });
 
-  // 4. Buildup: sets 4-bar countdown, unmutes breakdown-muted drums, keeps manually muted snare muted
+  // 4. Buildup: 4-bar countdown, kick 0, melody 0, snare/hihat/perc 1.0 with positive densityOffset, bass 0.70, chords 0.85, drone 0.80
   engine.applyArrangement('buildup');
-  session = engine.getState();
-  pos = engine.getPosition();
+  const pos = engine.getPosition();
   assert.equal(pos.arrangementSection, 'buildup');
   assert.equal(pos.buildupCountdown, 4, 'buildup initiates 4-bar countdown');
-  const hihat = session.layers.find(l => l.id === 'hihat')!;
-  assert.equal(hihat.muted, false, 'breakdown-muted hihat returns during buildup');
-  assert.ok(hihat.settings.density >= 0.7, 'hihat density is high for roll');
-  assertVolumesAndMacrosUnchanged('buildup');
+  assertUserSettingsUntouched('buildup');
+  mix = engine.getArrangementMix();
+  assert.deepEqual(mix.kick, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.melody, { gain: 0, targetGain: 0, densityOffset: 0 });
+  assert.deepEqual(mix.snare, { gain: 1.0, targetGain: 1.0, densityOffset: 0.20 });
+  assert.deepEqual(mix.hihat, { gain: 1.0, targetGain: 1.0, densityOffset: 0.25 });
+  assert.deepEqual(mix.perc, { gain: 1.0, targetGain: 1.0, densityOffset: 0.25 });
+  assert.deepEqual(mix.bass, { gain: 0.70, targetGain: 0.70, densityOffset: 0 });
+  assert.deepEqual(mix.chords, { gain: 0.85, targetGain: 0.85, densityOffset: 0 });
+  assert.deepEqual(mix.drone, { gain: 0.80, targetGain: 0.80, densityOffset: 0 });
 
-  // 5. Drop In (Groove): restores breakdown-muted drums while preserving manual mute and volumes
+  // 5. Groove: balanced beat, perc 0.80, chords 0.90, melody 0.80 (-0.08), drone 0.85
   engine.applyArrangement('groove');
-  session = engine.getState();
-  pos = engine.getPosition();
-  assert.equal(pos.arrangementSection, 'groove');
-  assert.equal(pos.buildupCountdown, undefined);
-  assert.equal(session.layers.find(l => l.id === 'kick')!.muted, false, 'breakdown-muted kick cleanly returns on groove');
-  assert.equal(session.layers.find(l => l.id === 'hihat')!.muted, false, 'breakdown-muted hihat cleanly returns on groove');
-  assert.equal(session.layers.find(l => l.id === 'perc')!.muted, false, 'breakdown-muted perc cleanly returns on groove');
-  assertVolumesAndMacrosUnchanged('groove');
+  assert.equal(engine.getPosition().arrangementSection, 'groove');
+  assert.equal(engine.getPosition().buildupCountdown, undefined);
+  assertUserSettingsUntouched('groove');
+  mix = engine.getArrangementMix();
+  assert.deepEqual(mix.kick, { gain: 1, targetGain: 1, densityOffset: 0 });
+  assert.deepEqual(mix.perc, { gain: 0.80, targetGain: 0.80, densityOffset: 0 });
+  assert.deepEqual(mix.chords, { gain: 0.90, targetGain: 0.90, densityOffset: 0 });
+  assert.deepEqual(mix.melody, { gain: 0.80, targetGain: 0.80, densityOffset: -0.08 });
+  assert.deepEqual(mix.drone, { gain: 0.85, targetGain: 0.85, densityOffset: 0 });
 
-  // 6. Spontaneous decision works reliably and preserves volumes & macros
+  // 6. Spontaneous decision works reliably and keeps faders/mutes/densities/macros untouched
   engine.applyArrangement('spontaneous');
-  pos = engine.getPosition();
-  assert.ok(['chorus', 'breakdown', 'buildup', 'groove', 'silent'].includes(pos.arrangementSection!));
-  assertVolumesAndMacrosUnchanged('spontaneous');
+  assert.ok(['chorus', 'breakdown', 'buildup', 'groove', 'silent'].includes(engine.getPosition().arrangementSection!));
+  assertUserSettingsUntouched('spontaneous');
 
   // 7. Undo restores prior arrangement state
   engine.undo();
   assert.equal(engine.getPosition().arrangementSection, 'groove');
+
+  // 8. Locked layer always keeps neutral arrangementMix { gain: 1, targetGain: 1, densityOffset: 0 }
+  engine.updateLayer('perc', { locked: true });
+  engine.applyArrangement('silent');
+  assert.deepEqual(engine.getArrangementMix().perc, { gain: 1, targetGain: 1, densityOffset: 0 });
+  assert.deepEqual(engine.getArrangementMix().kick, { gain: 0, targetGain: 0, densityOffset: 0 });
 });
 
 test('Macro Automation opt-in allows arrangement and sequencer macro updates while preserving layer volumes', () => {

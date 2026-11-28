@@ -358,18 +358,48 @@ export function SequencerDeck({ session, position, onClose }: { session: JamSess
         </span>
         <div className="seq-manual-bar-row" role="group" aria-label={isMinimal ? 'Manual Arrangement Energy' : 'Manuelle Arrangement-Energie'}>
           {([
-            { id: 'high', section: 'chorus', label: '↑ High' },
-            { id: 'up', section: 'buildup', label: '↗ Up' },
-            { id: 'groove', section: 'groove', label: '➔ Flow' },
-            { id: 'down', section: 'breakdown', label: '↘ Down' },
-            { id: 'low', section: 'silent', label: '↓ Low' },
+            {
+              id: 'high',
+              section: 'chorus',
+              label: '↑ High',
+              en: 'High (↑) · Full energy, dense chords & melody',
+              de: 'High (↑) · Volle Energie, dichte Chords & Melodie',
+            },
+            {
+              id: 'up',
+              section: 'buildup',
+              label: '↗ Up',
+              en: 'Up (↗) · Partial drums (no kick), melody pauses, 4-bar tension before drop',
+              de: 'Up (↗) · Teil-Drums (ohne Kick), Melodie pausiert, 4 Takte Spannung vor dem Drop',
+            },
+            {
+              id: 'groove',
+              section: 'groove',
+              label: '➔ Flow',
+              en: 'Flow (➔) · Full balanced groove',
+              de: 'Flow (➔) · Voller, ausgewogener Groove',
+            },
+            {
+              id: 'down',
+              section: 'breakdown',
+              label: '↘ Down',
+              en: 'Down (↘) · Kick & snare out, sparse hats/perc, long bass & floating pads',
+              de: 'Down (↘) · Kick & Snare aus, sparsame Hats/Perc, langer Bass & schwebende Pads',
+            },
+            {
+              id: 'low',
+              section: 'silent',
+              label: '↓ Low',
+              en: 'Low (↓) · Minimal space — only drone & sparse chords remain',
+              de: 'Low (↓) · Minimaler Raum — nur Drone & sparsame Chords bleiben',
+            },
           ] as const).map(item => (
             <button
               key={item.id}
               type="button"
               className={`energy-arrow-btn ${item.id} ${position.arrangementSection === item.section ? 'is-selected' : ''}`}
               onClick={() => engine.setManualArrangementByEnergy(item.id)}
-              title={isMinimal ? `Apply ${item.label} manually (keeps Sequencer OFF/unchanged)` : `${item.label} direkt anwenden (lässt Sequencer auf ${isSequencerActive ? 'ON' : 'OFF'})`}
+              title={isMinimal ? `${item.en} (keeps Sequencer ${isSequencerActive ? 'ON' : 'OFF'})` : `${item.de} (lässt Sequencer auf ${isSequencerActive ? 'ON' : 'OFF'})`}
             >
               <span>{item.label}</span>
             </button>
@@ -464,7 +494,7 @@ export function SequencerDeck({ session, position, onClose }: { session: JamSess
                   type="button"
                   className={`energy-arrow-btn high ${block.section === 'chorus' ? 'is-selected' : ''}`}
                   onClick={() => engine.setBlockSectionByEnergy(block.id, 'high')}
-                  title="High (↑) · Chorus / Peak"
+                  title={isMinimal ? 'High (↑) · Full energy, dense chords & melody' : 'High (↑) · Volle Energie, dichte Chords & Melodie'}
                 >
                   <span className="arrow-sym">↑</span>
                   <span className="arrow-txt">High</span>
@@ -473,7 +503,7 @@ export function SequencerDeck({ session, position, onClose }: { session: JamSess
                   type="button"
                   className={`energy-arrow-btn up ${block.section === 'buildup' ? 'is-selected' : ''}`}
                   onClick={() => engine.setBlockSectionByEnergy(block.id, 'up')}
-                  title={isMinimal ? 'Up (↗) · Buildup' : 'Up (↗) · Buildup / Steigerung'}
+                  title={isMinimal ? 'Up (↗) · Partial drums (no kick), melody pauses, 4-bar tension before drop' : 'Up (↗) · Teil-Drums (ohne Kick), Melodie pausiert, 4 Takte Spannung vor dem Drop'}
                 >
                   <span className="arrow-sym">↗</span>
                   <span className="arrow-txt">Up</span>
@@ -482,7 +512,7 @@ export function SequencerDeck({ session, position, onClose }: { session: JamSess
                   type="button"
                   className={`energy-arrow-btn groove ${block.section === 'groove' ? 'is-selected' : ''}`}
                   onClick={() => engine.setBlockSectionByEnergy(block.id, 'groove')}
-                  title={isMinimal ? 'Flow (➔) · Full Groove' : 'Flow (➔) · Voller Beat'}
+                  title={isMinimal ? 'Flow (➔) · Full balanced groove' : 'Flow (➔) · Voller, ausgewogener Groove'}
                 >
                   <span className="arrow-sym">➔</span>
                   <span className="arrow-txt">Flow</span>
@@ -491,7 +521,7 @@ export function SequencerDeck({ session, position, onClose }: { session: JamSess
                   type="button"
                   className={`energy-arrow-btn down ${block.section === 'breakdown' ? 'is-selected' : ''}`}
                   onClick={() => engine.setBlockSectionByEnergy(block.id, 'down')}
-                  title={isMinimal ? 'Down (↘) · Breakdown (Drums off)' : 'Down (↘) · Breakdown / Drums aus'}
+                  title={isMinimal ? 'Down (↘) · Kick & snare out, sparse hats/perc, long bass & floating pads' : 'Down (↘) · Kick & Snare aus, sparsame Hats/Perc, langer Bass & schwebende Pads'}
                 >
                   <span className="arrow-sym">↘</span>
                   <span className="arrow-txt">Down</span>
@@ -500,7 +530,7 @@ export function SequencerDeck({ session, position, onClose }: { session: JamSess
                   type="button"
                   className={`energy-arrow-btn low ${block.section === 'silent' ? 'is-selected' : ''}`}
                   onClick={() => engine.setBlockSectionByEnergy(block.id, 'low')}
-                  title={isMinimal ? 'Low (↓) · Quiet / Space' : 'Low (↓) · Stille / Minimal'}
+                  title={isMinimal ? 'Low (↓) · Minimal space — only drone & sparse chords remain' : 'Low (↓) · Minimaler Raum — nur Drone & sparsame Chords bleiben'}
                 >
                   <span className="arrow-sym">↓</span>
                   <span className="arrow-txt">Low</span>
@@ -665,9 +695,9 @@ export function SpontaneousArrangementDeck({ position, onClose }: { session?: Ja
           <span className={'status-indicator ' + section} />
           <strong>
             {section === 'chorus' && '🌟 Chorus / Peak'}
-            {section === 'breakdown' && (isMinimal ? '💥 Breakdown (Drums Off)' : '💥 Breakdown (Drums aus)')}
-            {section === 'buildup' && (isMinimal ? `⚡ Buildup · Drop in ${buildupBars ?? 1} ${buildupBars === 1 ? 'Bar' : 'Bars'}` : `⚡ Buildup · Drop in ${buildupBars ?? 1} Takt${buildupBars === 1 ? '' : 'en'}`)}
-            {section === 'silent' && (isMinimal ? '🤫 Silence / Space' : '🤫 Stille / Pause')}
+            {section === 'breakdown' && (isMinimal ? '💥 Breakdown (No Kick/Snare)' : '💥 Breakdown (ohne Kick/Snare)')}
+            {section === 'buildup' && (isMinimal ? `⚡ Buildup (No Kick) · Drop in ${buildupBars ?? 1} ${buildupBars === 1 ? 'Bar' : 'Bars'}` : `⚡ Buildup (ohne Kick) · Drop in ${buildupBars ?? 1} Takt${buildupBars === 1 ? '' : 'en'}`)}
+            {section === 'silent' && (isMinimal ? '🤫 Minimal Space (Drone & Chords)' : '🤫 Stille (nur Drone & Chords)')}
             {section === 'groove' && (isMinimal ? '🌊 Full Groove' : '🌊 Voller Groove')}
           </strong>
           {onClose && (
@@ -683,55 +713,55 @@ export function SpontaneousArrangementDeck({ position, onClose }: { session?: Ja
           type="button"
           className={'arr-btn ' + (section === 'chorus' ? 'active' : '')}
           onClick={() => chooseArrangement('chorus')}
-          title={isMinimal ? 'Peak energy with full synth, open melody, and strong kick' : 'Hebt die Energie: wärmerer Synth, offene Melodie, dichtere Begleitung und voller Kick.'}
+          title={isMinimal ? 'Full energy, dense chords & melody' : 'Volle Energie: dichte Chords & Melodie, voller Kick und Druck.'}
         >
           <Flame size={16} />
           <span>Chorus / Peak</span>
-          <small>{isMinimal ? 'Full energy' : 'Volle Energie'}</small>
+          <small>{isMinimal ? 'Dense chords & melody' : 'Dichte Chords & Melodie'}</small>
         </button>
 
         <button
           type="button"
           className={'arr-btn ' + (section === 'breakdown' ? 'active' : '')}
           onClick={() => chooseArrangement('breakdown')}
-          title={isMinimal ? 'Drop drums while chords and drones sustain in reverb' : 'Blendet die Drums sofort aus. Chords und Drones tragen den Raum mit weitem Hall.'}
+          title={isMinimal ? 'Kick & snare out, sparse hats/perc, long bass & floating pads' : 'Kick & Snare aus, sparsame Hats/Perc, langer Bass & schwebende Pads.'}
         >
           <VolumeX size={16} />
           <span>Breakdown</span>
-          <small>{isMinimal ? 'Drums out' : 'Drums ausfaden'}</small>
+          <small>{isMinimal ? 'No kick/snare · floating pads' : 'Ohne Kick/Snare · schwebende Pads'}</small>
         </button>
 
         <button
           type="button"
           className={'arr-btn ' + (section === 'buildup' ? 'active' : '')}
           onClick={() => chooseArrangement('buildup')}
-          title={isMinimal ? 'Build tension for 4 bars then drop automatically' : 'Baut 4 Takte lang stetig Spannung auf (Snare/Hat-Rolls, ansteigendes Filter) und droppt automatisch.'}
+          title={isMinimal ? 'Partial drums (no kick), melody pauses, 4-bar tension before drop' : 'Teil-Drums (ohne Kick), Melodie pausiert, 4 Takte Spannung vor dem Drop.'}
         >
           <Zap size={16} />
           <span>Buildup &amp; Drop</span>
-          <small>{isMinimal ? '4-bar tension' : '4 Takte Spannung'}</small>
+          <small>{isMinimal ? 'No kick · melody pauses' : 'Ohne Kick · Melodie pausiert'}</small>
         </button>
 
         <button
           type="button"
           className={'arr-btn ' + (section === 'groove' ? 'active' : '')}
           onClick={() => chooseArrangement('groove')}
-          title={isMinimal ? 'Bring full drums and bass back in on the downbeat' : 'Lässt alle Drums und den Bass mit vollem Druck auf dem Downbeat wieder einsetzen.'}
+          title={isMinimal ? 'Full balanced groove with all layers in place' : 'Voller, ausgewogener Groove mit allen Spuren im Gleichgewicht.'}
         >
           <Waves size={16} />
           <span>{isMinimal ? 'Full Groove' : 'Voller Groove'}</span>
-          <small>Drop In / Release</small>
+          <small>{isMinimal ? 'Balanced full groove' : 'Ausgewogener Groove'}</small>
         </button>
 
         <button
           type="button"
           className={'arr-btn ' + (section === 'silent' ? 'active' : '')}
           onClick={() => chooseArrangement('silent')}
-          title={isMinimal ? 'Strip back to intimate quiet textures' : 'Nimmt Hektik raus: kaum Percussion, ruhige harmonische Dichte, intimer Meditations-Raum.'}
+          title={isMinimal ? 'Minimal space — only drone & sparse chords remain' : 'Minimaler Raum — nur Drone & sparsame Chords bleiben.'}
         >
           <Moon size={16} />
           <span>{isMinimal ? 'Stillness' : 'Stille'}</span>
-          <small>{isMinimal ? 'Minimal space' : 'Minimaler Raum'}</small>
+          <small>{isMinimal ? 'Drone & sparse chords' : 'Nur Drone & Chords'}</small>
         </button>
 
         <button

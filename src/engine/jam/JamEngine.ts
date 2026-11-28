@@ -44,6 +44,63 @@ const id = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.rand
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const rootPitchName = (midi: number) => NOTE_NAMES[((Math.round(midi) % 12) + 12) % 12];
 export const DRUM_LAYER_IDS = new Set(['kick', 'snare', 'hihat', 'perc']);
+export interface ArrangementMixEntry {
+  gain: number;
+  targetGain: number;
+  densityOffset: number;
+}
+const ARRANGEMENT_SECTION_MIX: Record<ArrangementSection, Record<string, { targetGain: number; densityOffset: number }>> = {
+  chorus: {
+    kick: { targetGain: 1.0, densityOffset: 0 },
+    snare: { targetGain: 1.0, densityOffset: 0 },
+    hihat: { targetGain: 1.0, densityOffset: 0 },
+    perc: { targetGain: 1.0, densityOffset: 0 },
+    bass: { targetGain: 1.0, densityOffset: 0 },
+    chords: { targetGain: 1.0, densityOffset: 0.18 },
+    melody: { targetGain: 1.0, densityOffset: 0.20 },
+    drone: { targetGain: 0.90, densityOffset: 0 },
+  },
+  buildup: {
+    kick: { targetGain: 0, densityOffset: 0 },
+    snare: { targetGain: 1.0, densityOffset: 0.20 },
+    hihat: { targetGain: 1.0, densityOffset: 0.25 },
+    perc: { targetGain: 1.0, densityOffset: 0.25 },
+    bass: { targetGain: 0.70, densityOffset: 0 },
+    chords: { targetGain: 0.85, densityOffset: 0 },
+    melody: { targetGain: 0, densityOffset: 0 },
+    drone: { targetGain: 0.80, densityOffset: 0 },
+  },
+  groove: {
+    kick: { targetGain: 1.0, densityOffset: 0 },
+    snare: { targetGain: 1.0, densityOffset: 0 },
+    hihat: { targetGain: 1.0, densityOffset: 0 },
+    perc: { targetGain: 0.80, densityOffset: 0 },
+    bass: { targetGain: 1.0, densityOffset: 0 },
+    chords: { targetGain: 0.90, densityOffset: 0 },
+    melody: { targetGain: 0.80, densityOffset: -0.08 },
+    drone: { targetGain: 0.85, densityOffset: 0 },
+  },
+  breakdown: {
+    kick: { targetGain: 0, densityOffset: 0 },
+    snare: { targetGain: 0, densityOffset: 0 },
+    hihat: { targetGain: 0.30, densityOffset: -0.35 },
+    perc: { targetGain: 0.40, densityOffset: -0.30 },
+    bass: { targetGain: 0.50, densityOffset: -0.25 },
+    chords: { targetGain: 1.0, densityOffset: 0 },
+    melody: { targetGain: 0.60, densityOffset: -0.25 },
+    drone: { targetGain: 1.0, densityOffset: 0 },
+  },
+  silent: {
+    kick: { targetGain: 0, densityOffset: 0 },
+    snare: { targetGain: 0, densityOffset: 0 },
+    hihat: { targetGain: 0, densityOffset: 0 },
+    perc: { targetGain: 0, densityOffset: 0 },
+    bass: { targetGain: 0, densityOffset: 0 },
+    chords: { targetGain: 0.45, densityOffset: -0.45 },
+    melody: { targetGain: 0, densityOffset: 0 },
+    drone: { targetGain: 1.0, densityOffset: 0 },
+  },
+};
 export const DEFAULT_LAYER_CHANNELS: Record<string, number> = {
   drone: 1, chords: 2, bass: 3, melody: 4, kick: 5, snare: 6, hihat: 7, perc: 8,
 };
@@ -324,7 +381,7 @@ export class JamEngine {
     sequencerBarInBlock: 0,
     lastSequencerBar: -1,
   };
-  private arrangementMutedLayers = new Set<string>();
+  private arrangementMix: Record<string, ArrangementMixEntry> = {};
   private pads = new Map<string, AmbientSynth>();
   private secondaryPads = new Map<string, AmbientSynth>();
   private composer = new JamComposer();
@@ -634,11 +691,12 @@ export class JamEngine {
     this.ensemble?.setAmount(this.state.ensemble ?? (this.state.style === 'lofi' ? 0.35 : this.state.style === 'techno' ? 0.45 : 0.6));
     const beat = this.getPosition().beat;
     for (const layer of this.state.layers) {
+      const arrGain = (layer.locked || layer.frozen) ? 1 : (this.arrangementMix[layer.id]?.gain ?? 1);
       const roleMult = ROLE_GAIN[layer.role === 'drum' ? (layer.drumVoice || 'perc') : layer.role] ?? 1;
-      this.pads.get(layer.id)?.updateParams(ambientPatch(layer, this.state, beat, offsets.ambientCutoffOffset), layer.volume * roleMult);
+      this.pads.get(layer.id)?.updateParams(ambientPatch(layer, this.state, beat, offsets.ambientCutoffOffset), layer.volume * roleMult * arrGain);
       if (layer.role === 'chords') {
         const secTimbre = layer.settings.secondaryTimbre || 'shimmer';
-        const secVol = layer.volume * clamp(layer.settings.secondaryVolume ?? 0.55, 0, 1) * ROLE_GAIN.chords_b;
+        const secVol = layer.volume * clamp(layer.settings.secondaryVolume ?? 0.55, 0, 1) * ROLE_GAIN.chords_b * arrGain;
         this.secondaryPads.get(layer.id)?.updateParams(ambientPatch(layer, this.state, beat, offsets.ambientCutoffOffset, secTimbre), secVol);
       }
     }
@@ -669,20 +727,21 @@ export class JamEngine {
   }
   private playNote(note: PlannedNote, time: number, perfTime: number, session = this.state, preview = false): void {
     const layer = session.layers.find(l => l.id === note.layerId); if (!layer) return;
+    const arrGain = (!preview && !layer.locked && !layer.frozen) ? (this.arrangementMix[layer.id]?.gain ?? 1) : 1;
     const duration = note.durationBeats * 60 / session.bpm;
     if (preview || session.outputMode === 'internal' || session.outputMode === 'both') {
       if (layer.role === 'drum') {
         const voice = layer.drumVoice || 'perc'; const params = drumPatch(voice, session, layer); if (!preview && voice === 'kick') this.duck(time);
         if (preview && !this.previewDrums) this.previewDrums = new DrumSynth(this.audio.ctx!, this.rack!.inputNode, new PRNG(streamSeed(session.seed, 'preview-drums')));
         const drums = preview ? this.previewDrums : this.drums;
-        const drumVol = layer.volume * (ROLE_GAIN[voice] ?? 1);
+        const drumVol = layer.volume * (ROLE_GAIN[voice] ?? 1) * arrGain;
         if (voice === 'kick') drums?.triggerKick(time, note.velocity, params, drumVol);
         else if (voice === 'snare') drums?.triggerSnare(time, note.velocity, params, drumVol, layer.settings.drumModel);
         else if (voice === 'hihat') drums?.triggerHiHat(time, note.velocity, params, drumVol, layer.settings.drumModel);
         else drums?.triggerPerc(time, note.velocity, params, drumVol, layer.settings.drumModel);
       } else if (note.subLayer === 'chords_b') {
         const secTimbre = layer.settings.secondaryTimbre || 'shimmer';
-        const secVol = layer.volume * clamp(layer.settings.secondaryVolume ?? 0.55, 0, 1) * ROLE_GAIN.chords_b;
+        const secVol = layer.volume * clamp(layer.settings.secondaryVolume ?? 0.55, 0, 1) * ROLE_GAIN.chords_b * arrGain;
         const patch = ambientPatch(layer, session, this.getPosition().beat, preview ? 0 : this.modulation().ambientCutoffOffset, secTimbre);
         if (note.soft) patch.attack = Math.min(patch.attack, 0.45);
         this.secondarySynthFor(layer, preview).triggerNote(time, note.note, note.velocity, duration, patch, secVol);
@@ -690,12 +749,13 @@ export class JamEngine {
         const patch = ambientPatch(layer, session, this.getPosition().beat, preview ? 0 : this.modulation().ambientCutoffOffset);
         if (note.soft) patch.attack = Math.min(patch.attack, 0.4);
         const roleMult = ROLE_GAIN[layer.role] ?? 1;
-        this.synthFor(layer, preview).triggerNote(time, note.note, note.velocity, duration, patch, layer.volume * roleMult);
+        this.synthFor(layer, preview).triggerNote(time, note.note, note.velocity, duration, patch, layer.volume * roleMult * arrGain);
       }
     }
     if (!preview && note.subLayer !== 'chords_b' && (session.outputMode === 'midi' || session.outputMode === 'both')) {
       const midiOnly = session.outputMode === 'midi';
-      const velScale = midiOnly ? (0.65 + layer.volume * 0.50) : 1;
+      const arrVelScale = arrGain < 0.99 ? (0.35 + 0.65 * arrGain) : 1;
+      const velScale = (midiOnly ? (0.65 + layer.volume * 0.50) : 1) * arrVelScale;
       const warmthOffset = midiOnly ? (session.macros.warmth - 0.5) * 18 : 0;
       const midiVelocity = clamp(Math.round(note.velocity * velScale + warmthOffset), 32, 127);
       const s = layer.settings;
@@ -718,7 +778,37 @@ export class JamEngine {
     this.arrangement.sequencerIndex = 0;
     this.arrangement.sequencerBarInBlock = 0;
     this.arrangement.lastSequencerBar = -1;
-    this.arrangementMutedLayers.clear();
+    this.arrangementMix = {};
+  }
+  getArrangementMix(): Record<string, ArrangementMixEntry> {
+    const out: Record<string, ArrangementMixEntry> = {};
+    for (const layer of this.state.layers) {
+      const entry = this.arrangementMix[layer.id];
+      out[layer.id] = entry && !layer.locked && !layer.frozen
+        ? { gain: entry.gain, targetGain: entry.targetGain, densityOffset: entry.densityOffset }
+        : { gain: 1, targetGain: 1, densityOffset: 0 };
+    }
+    return out;
+  }
+  private arrangementTick(step: number): void {
+    if (step % 4 !== 0) return;
+    let changed = false;
+    for (const layer of this.state.layers) {
+      if (layer.locked || layer.frozen) continue;
+      const entry = this.arrangementMix[layer.id];
+      if (!entry) continue;
+      const diff = entry.targetGain - entry.gain;
+      if (Math.abs(diff) < 0.015) {
+        if (entry.gain !== entry.targetGain) {
+          entry.gain = entry.targetGain;
+          changed = true;
+        }
+      } else {
+        entry.gain = clamp(entry.gain + diff * 0.28, 0, 1);
+        changed = true;
+      }
+    }
+    if (changed) this.applySound();
   }
   private syncVoiceBudgets(): void {
     for (const layer of this.state.layers) {
@@ -867,6 +957,7 @@ export class JamEngine {
         this.applyArrangement('spontaneous');
       }
     }
+    this.arrangementTick(step);
     if (this.pendingEvolve) { this.pendingEvolve = false; this.evolveTransition(context.time, actualBeat); }
     const anchor = { beat: actualBeat, audioTime: context.time, bpm, harmony };
     this.anchors.push(anchor);
@@ -874,7 +965,37 @@ export class JamEngine {
     if (this.anchors.length > 64) this.anchors.splice(0, this.anchors.length - 64);
     if (!this.tempos.length || this.tempos.at(-1)!.bpm !== bpm) this.tempos.push({ beat: actualBeat, bpm });
     const offsets = modulationAt(this.state, this.events, baseBeat);
-    const generationState = offsets.drumProbabilityOffset ? { ...this.state, layers: this.state.layers.map(l => l.role === 'drum' && !l.locked && !l.frozen ? { ...l, settings: { ...l.settings, density: clamp(l.settings.density + offsets.drumProbabilityOffset, l.settings.mutationDensityMin ?? 0, l.settings.mutationDensityMax ?? 1) } } : l) } : this.state;
+    const isBreakdown = this.arrangement.current === 'breakdown';
+    const hasArrangementMods = isBreakdown || Object.values(this.arrangementMix).some(e => e.densityOffset !== 0);
+    const generationState = (offsets.drumProbabilityOffset || hasArrangementMods)
+      ? {
+          ...this.state,
+          layers: this.state.layers.map(l => {
+            if (l.locked || l.frozen) return l;
+            const drumOffset = l.role === 'drum' ? offsets.drumProbabilityOffset : 0;
+            const arrOffset = this.arrangementMix[l.id]?.densityOffset ?? 0;
+            const totalOffset = drumOffset + arrOffset;
+            const needsBassPedal = isBreakdown && l.role === 'bass' && !['pedal', 'breathingSub', 'infiniteDrone'].includes(l.settings.bassStyle || '');
+            if (!totalOffset && !needsBassPedal) return l;
+            let nextDensity = l.settings.density;
+            if (arrOffset !== 0 && l.settings.density > 0) {
+              const minD = Math.min(Math.max(l.settings.mutationDensityMin ?? 0, 0.08), l.settings.mutationDensityMax ?? 1);
+              const maxD = l.settings.mutationDensityMax ?? 1;
+              nextDensity = clamp(l.settings.density + totalOffset, minD, maxD);
+            } else if (drumOffset !== 0) {
+              nextDensity = clamp(l.settings.density + drumOffset, l.settings.mutationDensityMin ?? 0, l.settings.mutationDensityMax ?? 1);
+            }
+            return {
+              ...l,
+              settings: {
+                ...l.settings,
+                density: nextDensity,
+                ...(needsBassPedal ? { bassStyle: 'pedal' as const } : {}),
+              },
+            };
+          }),
+        }
+      : this.state;
     const generated = this.composer.planStep(step, generationState).map(n => {
       const layer = this.state.layers.find(l => l.id === n.layerId)!;
       if (layer.role !== 'drum' || layer.locked || layer.frozen || !offsets.accentLikelihoodOffset) return n;
@@ -907,6 +1028,7 @@ export class JamEngine {
     }
     for (const note of notes) {
       const layer = this.state.layers.find(l => l.id === note.layerId); if (!layer) continue;
+      if (!layer.locked && !layer.frozen && (this.arrangementMix[layer.id]?.targetGain ?? 1) <= 0) continue;
       const soloed = this.state.layers.some(l => l.solo); if (layer.muted || (soloed && !layer.solo)) continue;
       const offset = note.offsetBeats !== undefined ? note.offsetBeats * 60 / bpm : note.microMs / 1000;
       const audioTime = Math.max(this.audio.getTime() + 0.001, context.time + offset - (note.offsetBeats !== undefined ? context.swingOffset : 0)); const perfTime = nowPerf() + (audioTime - this.audio.getTime()) * 1000;
@@ -1018,7 +1140,9 @@ export class JamEngine {
   }
   updateLayer(layerId: string, patch: Partial<JamLayer>): void {
     const layer = this.state.layers.find(l => l.id === layerId); if (!layer) return;
-    if (patch.muted !== undefined) this.arrangementMutedLayers.delete(layerId);
+    if (patch.locked === true || patch.frozen === true) {
+      this.arrangementMix[layerId] = { gain: 1, targetGain: 1, densityOffset: 0 };
+    }
     if ((patch.outputId !== undefined && patch.outputId !== layer.outputId) || (patch.channel !== undefined && patch.channel !== layer.channel) || patch.muted === true) this.midi.releaseNotesForLayer(layerId);
     if (patch.frozen && !layer.frozen) {
       const beat = this.getPosition().beat; const start = Math.max(0, beat - 16);
@@ -1519,25 +1643,26 @@ export class JamEngine {
 
     const beat = this.getPosition().beat;
     const currentBar = Math.floor(beat / 4);
+    const matrix = ARRANGEMENT_SECTION_MIX[target];
+
+    for (const layer of this.state.layers) {
+      if (layer.locked || layer.frozen) {
+        this.arrangementMix[layer.id] = { gain: 1, targetGain: 1, densityOffset: 0 };
+        continue;
+      }
+      const spec = matrix[layer.id] ?? matrix[layer.role] ?? { targetGain: 1, densityOffset: 0 };
+      const prevGain = this.arrangementMix[layer.id]?.gain ?? 1;
+      this.arrangementMix[layer.id] = {
+        gain: this.running ? prevGain : spec.targetGain,
+        targetGain: spec.targetGain,
+        densityOffset: spec.densityOffset,
+      };
+    }
 
     if (target === 'buildup') {
       this.arrangement.current = 'buildup';
       this.arrangement.buildupBarsLeft = 4;
       this.arrangement.targetDropBar = currentBar + 4;
-      this.state.layers = this.state.layers.map(l => {
-        if (l.role !== 'drum') return l;
-        const shouldUnmute = !l.locked && !l.frozen && this.arrangementMutedLayers.has(l.id);
-        if (shouldUnmute) this.arrangementMutedLayers.delete(l.id);
-        const isHatOrPerc = l.id === 'hihat' || l.id === 'perc';
-        const nextDensity = !l.locked && !l.frozen
-          ? clamp(l.settings.density + (isHatOrPerc ? 0.25 : 0.1), 0, 1)
-          : l.settings.density;
-        return {
-          ...l,
-          ...(shouldUnmute ? { muted: false } : {}),
-          settings: { ...l.settings, density: nextDensity },
-        };
-      });
       if (this.state.macroAutomationEnabled) {
         this.state.macros.movement = clamp(this.state.macros.movement + 0.15, 0, 1);
         this.state.macros.warmth = clamp(this.state.macros.warmth + 0.1, 0, 1);
@@ -1546,47 +1671,13 @@ export class JamEngine {
     } else if (target === 'breakdown') {
       this.arrangement.current = 'breakdown';
       this.arrangement.buildupBarsLeft = 0;
-      this.state.layers = this.state.layers.map(l => {
-        if (l.role === 'drum') {
-          if (!l.locked && !l.frozen && !l.muted) {
-            this.arrangementMutedLayers.add(l.id);
-            return { ...l, muted: true };
-          }
-          return l;
-        }
-        if ((l.role === 'chords' || l.role === 'drone') && !l.locked && !l.frozen && this.arrangementMutedLayers.has(l.id)) {
-          this.arrangementMutedLayers.delete(l.id);
-          return { ...l, muted: false };
-        }
-        return l;
-      });
       if (this.state.macroAutomationEnabled) {
         this.state.macros.space = clamp(this.state.macros.space + 0.2, 0, 1);
       }
-      if (logChange) this.addChange('Arrangement: 💥 Breakdown · Drums ausgeblendet, Pad & Melodie schweben', beat);
+      if (logChange) this.addChange('Arrangement: 💥 Breakdown · Kick & Snare raus, Pads & Textur schweben', beat);
     } else if (target === 'chorus') {
       this.arrangement.current = 'chorus';
       this.arrangement.buildupBarsLeft = 0;
-      this.state.layers = this.state.layers.map(l => {
-        if (l.locked || l.frozen) return l;
-        const shouldUnmute = this.arrangementMutedLayers.has(l.id);
-        if (shouldUnmute) this.arrangementMutedLayers.delete(l.id);
-        if (l.role === 'chords') {
-          return {
-            ...l,
-            ...(shouldUnmute ? { muted: false } : {}),
-            settings: { ...l.settings, density: clamp(l.settings.density + 0.15, 0, 1) },
-          };
-        }
-        if (l.role === 'melody') {
-          return {
-            ...l,
-            ...(shouldUnmute ? { muted: false } : {}),
-            settings: { ...l.settings, density: clamp(l.settings.density + 0.2, 0, 1) },
-          };
-        }
-        return shouldUnmute ? { ...l, muted: false } : l;
-      });
       if (this.state.macroAutomationEnabled) {
         this.state.macros.warmth = clamp(this.state.macros.warmth + 0.15, 0, 1);
         this.state.macros.density = clamp(this.state.macros.density + 0.18, 0, 1);
@@ -1595,13 +1686,6 @@ export class JamEngine {
     } else if (target === 'silent') {
       this.arrangement.current = 'silent';
       this.arrangement.buildupBarsLeft = 0;
-      this.state.layers = this.state.layers.map(l => {
-        if (l.role === 'drum' && !l.locked && !l.frozen && !l.muted) {
-          this.arrangementMutedLayers.add(l.id);
-          return { ...l, muted: true };
-        }
-        return l;
-      });
       if (this.state.macroAutomationEnabled) {
         this.state.macros.density = clamp(this.state.macros.density - 0.2, 0.1, 0.4);
         this.state.macros.space = clamp(this.state.macros.space + 0.15, 0, 1);
@@ -1610,18 +1694,6 @@ export class JamEngine {
     } else {
       this.arrangement.current = 'groove';
       this.arrangement.buildupBarsLeft = 0;
-      this.state.layers = this.state.layers.map(l => {
-        const shouldUnmute = !l.locked && !l.frozen && this.arrangementMutedLayers.has(l.id);
-        if (shouldUnmute) this.arrangementMutedLayers.delete(l.id);
-        if (l.role === 'melody' && !l.locked && !l.frozen) {
-          return {
-            ...l,
-            ...(shouldUnmute ? { muted: false } : {}),
-            settings: { ...l.settings, density: clamp(l.settings.density, 0.22, 0.38) },
-          };
-        }
-        return shouldUnmute ? { ...l, muted: false } : l;
-      });
       if (logChange) this.addChange('Arrangement: 🌊 Voller Beat (Drop In)', beat);
     }
 
@@ -1640,7 +1712,6 @@ export class JamEngine {
       const conf = preset.drumLayers[voice];
       if (!conf) return layer;
       const { muted, volume: _ignoredVolume, ...settingsPatch } = conf;
-      if (muted !== undefined) this.arrangementMutedLayers.delete(layer.id);
       return {
         ...layer,
         ...(muted !== undefined ? { muted } : {}),

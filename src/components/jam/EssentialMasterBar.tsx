@@ -1108,7 +1108,7 @@ export function EssentialMasterBar({
                   if (isSeqActive && activeBlock) engine.setBlockSectionByEnergy(activeBlock.id, 'high');
                   else engine.setManualArrangementByEnergy('high');
                 }}
-                title={uiEdition === 'minimal' ? 'High (↑) · Chorus / Peak' : 'High (↑) · Chorus / Peak'}
+                title={uiEdition === 'minimal' ? 'High (↑) · Full energy, dense chords & melody' : 'High (↑) · Volle Energie, dichte Chords & Melodie'}
               >
                 <span className="arrow-icon">↑</span>
                 <span>High</span>
@@ -1120,7 +1120,7 @@ export function EssentialMasterBar({
                   if (isSeqActive && activeBlock) engine.setBlockSectionByEnergy(activeBlock.id, 'up');
                   else engine.setManualArrangementByEnergy('up');
                 }}
-                title={uiEdition === 'minimal' ? 'Up (↗) · Buildup' : 'Up (↗) · Buildup / Steigerung'}
+                title={uiEdition === 'minimal' ? 'Up (↗) · Partial drums (no kick), melody pauses, 4-bar tension before drop' : 'Up (↗) · Teil-Drums (ohne Kick), Melodie pausiert, 4 Takte Spannung vor dem Drop'}
               >
                 <span className="arrow-icon">↗</span>
                 <span>Up</span>
@@ -1132,7 +1132,7 @@ export function EssentialMasterBar({
                   if (isSeqActive && activeBlock) engine.setBlockSectionByEnergy(activeBlock.id, 'groove');
                   else engine.setManualArrangementByEnergy('groove');
                 }}
-                title={uiEdition === 'minimal' ? 'Flow (➔) · Full Groove' : 'Flow (➔) · Voller Groove'}
+                title={uiEdition === 'minimal' ? 'Flow (➔) · Full balanced groove' : 'Flow (➔) · Voller, ausgewogener Groove'}
               >
                 <span className="arrow-icon">➔</span>
                 <span>Flow</span>
@@ -1144,7 +1144,7 @@ export function EssentialMasterBar({
                   if (isSeqActive && activeBlock) engine.setBlockSectionByEnergy(activeBlock.id, 'down');
                   else engine.setManualArrangementByEnergy('down');
                 }}
-                title={uiEdition === 'minimal' ? 'Down (↘) · Breakdown (Drums Off)' : 'Down (↘) · Breakdown (Drums aus)'}
+                title={uiEdition === 'minimal' ? 'Down (↘) · Kick & snare out, sparse hats/perc, long bass & floating pads' : 'Down (↘) · Kick & Snare aus, sparsame Hats/Perc, langer Bass & schwebende Pads'}
               >
                 <span className="arrow-icon">↘</span>
                 <span>Down</span>
@@ -1156,7 +1156,7 @@ export function EssentialMasterBar({
                   if (isSeqActive && activeBlock) engine.setBlockSectionByEnergy(activeBlock.id, 'low');
                   else engine.setManualArrangementByEnergy('low');
                 }}
-                title={uiEdition === 'minimal' ? 'Low (↓) · Quiet Space' : 'Low (↓) · Stille / Intimer Raum'}
+                title={uiEdition === 'minimal' ? 'Low (↓) · Minimal space — only drone & sparse chords remain' : 'Low (↓) · Minimaler Raum — nur Drone & sparsame Chords bleiben'}
               >
                 <span className="arrow-icon">↓</span>
                 <span>Low</span>
