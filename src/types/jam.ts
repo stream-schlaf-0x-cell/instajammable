@@ -69,6 +69,7 @@ export type RhythmAlgorithm = typeof RHYTHM_ALGORITHMS[number];
 
 export interface LayerSettings {
   density: number;
+  instrumentPresetId?: string;
   audioPatch?: LayerAudioPatch;
   drumPatch?: Partial<DrumVoiceParams>;
   drumModel?: DrumModel;

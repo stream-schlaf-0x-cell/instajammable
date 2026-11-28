@@ -1168,7 +1168,11 @@ export class JamEngine {
     this.applySound(); this.remember(patch.volume !== undefined ? `layer:${layerId}:volume` : patch.settings ? layerSettingsGroup(layerId, layer.settings, patch.settings) : ''); this.notify();
   }
   setLayerSettings(layerId: string, settings: Partial<LayerSettings>): void {
-    const layer = this.state.layers.find(l => l.id === layerId); if (!layer) return; this.updateLayer(layerId, { settings: { ...layer.settings, ...settings } });
+    const layer = this.state.layers.find(l => l.id === layerId); if (!layer) return;
+    const clearPresetId = settings.timbre !== undefined && settings.instrumentPresetId === undefined && settings.timbre !== layer.settings.timbre;
+    const nextSettings: LayerSettings = { ...layer.settings, ...settings };
+    if (clearPresetId) delete nextSettings.instrumentPresetId;
+    this.updateLayer(layerId, { settings: nextSettings });
   }
   applyInstrumentPreset(layerId: string, presetId: string): void {
     const nextSession = applyPresetToSession(this.state, layerId, presetId);
@@ -2811,6 +2815,7 @@ function normalizeLayer(raw: JamLayer, fallback: JamLayer): JamLayer {
     volume: clamp(raw.volume ?? fallback.volume, 0, 1), channel: Math.round(clamp(raw.channel ?? fallback.channel, 1, 16)), outputId: typeof raw.outputId === 'string' ? raw.outputId : null,
     muted: !!raw.muted, solo: !!raw.solo, locked: !!raw.locked, frozen: !!raw.frozen,
     settings: { ...s, density: clamp(s.density, densityMin, densityMax), mutationDensityMin: densityMin, mutationDensityMax: densityMax,
+      ...(typeof s.instrumentPresetId === 'string' && s.instrumentPresetId.length > 0 && s.instrumentPresetId.length <= 80 ? { instrumentPresetId: s.instrumentPresetId } : { instrumentPresetId: undefined }),
       ...(s.audioPatch !== undefined ? { audioPatch: sanitizeAudioPatch(s.audioPatch) } : {}), ...(s.drumPatch !== undefined ? { drumPatch: sanitizeDrumPatch(s.drumPatch, fallback.drumVoice || 'perc') } : {}),
       ...(s.drumModel !== undefined && (DRUM_MODELS as readonly string[]).includes(s.drumModel) ? { drumModel: s.drumModel as DrumModel } : {}),
       ...(s.droneStyle !== undefined && (DRONE_STYLES as readonly string[]).includes(s.droneStyle) ? { droneStyle: s.droneStyle as DroneStyle } : {}),

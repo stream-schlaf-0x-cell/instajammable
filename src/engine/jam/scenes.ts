@@ -1,5 +1,6 @@
 import type { AtmosphereSettings, BassStyle, DroneStyle, DrumModel, FlowSettings, JamLayer, JamSession, MacroName, MelodyStyle, SceneDefinition, VoicingFamily } from '../../types/jam';
 import type { EffectsParams } from '../../types';
+import { getInstrumentPresetById } from './instrumentPresets';
 /**
  * Scene catalogue. To add a scene: append one entry here and, if it needs its own character,
  * one entry in SCENE_TUNING below. Everything else (UI list, preview, validation) picks it up.
@@ -33,6 +34,7 @@ export const SCENES: SceneDefinition[] = [
 const COLORS = ['#9bbba7', '#e4be76', '#9dadd5', '#d39cac', '#db9d76', '#c8be93', '#93c2c6', '#b2a5cf'];
 
 interface LayerTuning {
+  instrumentPresetId?: string;
   volume?: number;
   density?: number;
   muted?: boolean;
@@ -61,7 +63,6 @@ interface Tuning {
   effectsPatch?: JamSession['effectsPatch'];
   layers?: Partial<Record<string, LayerTuning>>;
 }
-const NO_DRUMS: Tuning['layers'] = { kick: { muted: true }, snare: { muted: true }, hihat: { muted: true }, perc: { muted: true } };
 const bed = (kind: AtmosphereSettings['kind'], level: number, tone = 0.5, movement = 0.4): AtmosphereSettings => {
   return { kind, level: Math.max(0, Math.min(0.10, level)), tone, movement };
 };
@@ -74,18 +75,19 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.92, reverbDecay: 7.4, reverbMix: 0.48, delayFeedback: 0.42 },
     macros: { space: 0.88, warmth: 0.68, movement: 0.36, density: 0.44 },
     layers: {
-      drone: { timbre: 'root', volume: 0.50, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-cathedral-cello', volume: 0.50, droneStyle: 'angelicTriad' },
       chords: {
-        timbre: 'strings', volume: 0.58, density: 0.82, chordPattern: 'wave', chordPace: '4-bars', chordTexture: 'octave',
-        audioPatch: { filterCutoff: 2950 },
+        instrumentPresetId: 'chords-shimmer-cathedral',
+        timbre: 'strings', volume: 0.58, density: 0.82, chordPattern: 'cathedralChoir', chordPace: '4-bars', chordTexture: 'octave',
+        audioPatch: { osc1Wave: 'sawtooth', osc2Wave: 'sawtooth', osc3Wave: 'triangle', detuneSpread: 18, subLevel: 0.14, attack: 2.2, release: 5.5, voiceSpread: 0.95, filterCutoff: 2950 },
         secondaryEnabled: true, secondaryTimbre: 'solina', secondaryVolume: 0.58, secondaryPattern: 'pad'
       },
-      bass: { bassStyle: 'pedal', volume: 0.42 },
-      melody: { timbre: 'glass', volume: 0.35, density: 0.30, melodyStyle: 'neoclassical' },
-      kick: { muted: true, volume: 0.20, density: 0.30 },
-      snare: { volume: 0.18, density: 0.30, drumModel: 'brush' },
-      hihat: { muted: true, volume: 0.18, density: 0.30, drumModel: 'shakerHat' },
-      perc: { volume: 0.22, density: 0.28, drumModel: 'glassDrop' },
+      bass: { instrumentPresetId: 'bass-ambient-pedal', bassStyle: 'pedal', volume: 0.42 },
+      melody: { instrumentPresetId: 'melody-tape-flute', volume: 0.35, density: 0.36, melodyStyle: 'cinematicArc' },
+      kick: { instrumentPresetId: 'kick-acoustic-felt', muted: true, volume: 0.20, density: 0.30, rhythmAlgorithm: 'minimalClick' },
+      snare: { instrumentPresetId: 'snare-ghost-brush', volume: 0.18, density: 0.30, drumModel: 'brush', rhythmAlgorithm: 'minimalClick' },
+      hihat: { instrumentPresetId: 'hat-organic-shaker', muted: true, volume: 0.18, density: 0.30, drumModel: 'shakerHat', rhythmAlgorithm: 'minimalClick' },
+      perc: { instrumentPresetId: 'perc-foley-raindrop', volume: 0.22, density: 0.28, drumModel: 'glassDrop', rhythmAlgorithm: 'minimalClick' },
     }
   },
   'dorian-dawn': {
@@ -96,18 +98,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.88, reverbDecay: 7.2, reverbMix: 0.46, delayFeedback: 0.45 },
     macros: { space: 0.78, warmth: 0.66, movement: 0.38, density: 0.44 },
     layers: {
-      drone: { timbre: 'root', volume: 0.54, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-s1gns-aether', volume: 0.54, droneStyle: 'rootFifth' },
       chords: {
-        timbre: 'solina', volume: 0.54, chordPattern: 'pad', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-s1gns-ethereal', volume: 0.54, chordPattern: 'pad', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 2700 },
         secondaryEnabled: true, secondaryTimbre: 'shimmer', secondaryVolume: 0.55, secondaryPattern: 'wave'
       },
-      bass: { bassStyle: 'pedal', volume: 0.44 },
-      melody: { timbre: 'glass', density: 0.36, melodyStyle: 'motif' },
-      kick: { volume: 0.18, density: 0.25 },
-      snare: { muted: true, volume: 0.14, drumModel: 'brush' },
-      hihat: { muted: true, volume: 0.14, drumModel: 'closedHat' },
-      perc: { volume: 0.18, density: 0.26, drumModel: 'glassDrop' },
+      bass: { instrumentPresetId: 'bass-ambient-pedal', bassStyle: 'breathingSub', volume: 0.46 },
+      melody: { instrumentPresetId: 'melody-glass-kalimba', density: 0.38, melodyStyle: 'motif' },
+      kick: { instrumentPresetId: 'kick-ambient-heartbeat', volume: 0.22, density: 0.28, rhythmAlgorithm: 'minimalClick' },
+      snare: { instrumentPresetId: 'snare-ghost-brush', muted: true, volume: 0.14, drumModel: 'brush', rhythmAlgorithm: 'minimalClick' },
+      hihat: { instrumentPresetId: 'hat-dark-felt-tick', muted: true, volume: 0.14, drumModel: 'closedHat', rhythmAlgorithm: 'minimalClick' },
+      perc: { instrumentPresetId: 'perc-foley-raindrop', volume: 0.20, density: 0.28, drumModel: 'glassDrop', rhythmAlgorithm: 'minimalClick' },
     }
   },
   'tidal-glass': {
@@ -118,17 +120,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.92, reverbDecay: 8.2, reverbMix: 0.50, delayFeedback: 0.48 },
     macros: { space: 0.84, warmth: 0.48, movement: 0.40, density: 0.40 },
     layers: {
-      drone: { timbre: 'air', volume: 0.54, droneStyle: 'rootOctave' },
+      drone: { instrumentPresetId: 'drone-singing-bowl', volume: 0.54, droneStyle: 'angelicTriad' },
       chords: {
-        timbre: 'shimmer', volume: 0.54, chordPattern: 'wave', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-shimmer-cathedral', volume: 0.54, chordPattern: 'risingArp', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 2850 },
         secondaryEnabled: true, secondaryTimbre: 'celeste', secondaryVolume: 0.52, secondaryPattern: 'broken'
       },
-      bass: { bassStyle: 'pedal', volume: 0.40 },
-      melody: { timbre: 'bell', density: 0.32, melodyStyle: 'bellDrops' },
-      snare: { muted: true, volume: 0.14, drumModel: 'rim' },
-      hihat: { volume: 0.18, density: 0.35, drumModel: 'shakerHat' },
-      perc: { volume: 0.24, density: 0.32, drumModel: 'glassDrop' },
+      bass: { instrumentPresetId: 'bass-ambient-pedal', bassStyle: 'fifthPendulum', volume: 0.42 },
+      melody: { instrumentPresetId: 'melody-apollo-chime', density: 0.34, melodyStyle: 'bellDrops' },
+      kick: { instrumentPresetId: 'kick-acoustic-felt', volume: 0.20, density: 0.30, rhythmAlgorithm: 'probabilistic' },
+      snare: { instrumentPresetId: 'snare-crisp-rimshot', muted: true, volume: 0.14, drumModel: 'rim', rhythmAlgorithm: 'probabilistic' },
+      hihat: { instrumentPresetId: 'hat-organic-shaker', volume: 0.18, density: 0.35, drumModel: 'shakerHat', rhythmAlgorithm: 'probabilistic' },
+      perc: { instrumentPresetId: 'perc-foley-raindrop', volume: 0.24, density: 0.32, drumModel: 'glassDrop', rhythmAlgorithm: 'probabilistic' },
     }
   },
   'night-orbit': {
@@ -139,16 +142,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.94, reverbDecay: 8.6, reverbMix: 0.50, delayFeedback: 0.50 },
     macros: { space: 0.86, warmth: 0.72, movement: 0.34, density: 0.42 },
     layers: {
-      ...NO_DRUMS,
-      drone: { timbre: 'root', volume: 0.62, droneStyle: 'pedalTonic' },
+      drone: { instrumentPresetId: 'drone-asura-fifth', volume: 0.62, droneStyle: 'subCatharsis' },
       chords: {
-        timbre: 'wash', volume: 0.54, chordPattern: 'pad', chordPace: '4-bars', chordTexture: 'sub5th',
-        audioPatch: { filterCutoff: 900 },
+        instrumentPresetId: 'chords-asura-monolith', volume: 0.54, chordPattern: 'eternalDrone', chordPace: '4-bars', chordTexture: 'sub5th',
+        audioPatch: { filterCutoff: 960 },
         secondaryEnabled: true, secondaryTimbre: 'solina', secondaryVolume: 0.60, secondaryPattern: 'wave'
       },
-      bass: { bassStyle: 'pedal', volume: 0.46 },
-      melody: { muted: true, timbre: 'bell', density: 0.28, melodyStyle: 'bellDrops' },
-      perc: { muted: true, drumModel: 'clave' },
+      bass: { instrumentPresetId: 'bass-reese-dark', bassStyle: 'infiniteDrone', volume: 0.48 },
+      melody: { instrumentPresetId: 'melody-pure-sine', muted: true, density: 0.30, melodyStyle: 'cinematicArc' },
+      kick: { instrumentPresetId: 'kick-sub-808-boom', muted: true, rhythmAlgorithm: 'halftime' },
+      snare: { instrumentPresetId: 'snare-dusty-paper', muted: true, drumModel: 'rim', rhythmAlgorithm: 'halftime' },
+      hihat: { instrumentPresetId: 'hat-dark-felt-tick', muted: true, drumModel: 'closedHat', rhythmAlgorithm: 'minimalClick' },
+      perc: { instrumentPresetId: 'perc-metal-rim-ping', muted: true, drumModel: 'clave', rhythmAlgorithm: 'minimalClick' },
     }
   },
   'moss-pulse': {
@@ -160,17 +165,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.82, reverbDecay: 5.2, reverbMix: 0.36, delayFeedback: 0.52 },
     flow: { enabled: true, bars: 16, depth: 0.5 },
     layers: {
-      drone: { timbre: 'root', volume: 0.52, droneStyle: 'shiftingFifth' },
+      drone: { instrumentPresetId: 'drone-granular-cloud', volume: 0.52, droneStyle: 'shiftingFifth' },
       chords: {
-        timbre: 'wash', volume: 0.54, chordPattern: 'pulse', chordPace: '4-bars', chordTexture: 'sub5th',
+        instrumentPresetId: 'chords-cbl-hydroponic', volume: 0.54, chordPattern: 'pulse', chordPace: '4-bars', chordTexture: 'sub5th',
         audioPatch: { filterCutoff: 2050 },
         secondaryEnabled: true, secondaryTimbre: 'shimmer', secondaryVolume: 0.52, secondaryPattern: 'wave'
       },
-      bass: { bassStyle: 'psyRoll', volume: 0.62, density: 0.82 },
-      melody: { timbre: 'bell', density: 0.48, melodyStyle: 'ostinato' },
-      snare: { drumModel: 'rim' },
-      hihat: { drumModel: 'closedHat' },
-      perc: { drumModel: 'shaker' },
+      bass: { instrumentPresetId: 'bass-moog-24db', bassStyle: 'psyRoll', volume: 0.62, density: 0.82 },
+      melody: { instrumentPresetId: 'melody-analog-pluck', density: 0.48, melodyStyle: 'ostinato' },
+      kick: { instrumentPresetId: 'kick-punch-click', rhythmAlgorithm: 'tribalPoly' },
+      snare: { instrumentPresetId: 'snare-crisp-rimshot', drumModel: 'rim', rhythmAlgorithm: 'tribalPoly' },
+      hihat: { instrumentPresetId: 'hat-909-crisp', drumModel: 'closedHat', rhythmAlgorithm: 'tribalPoly' },
+      perc: { instrumentPresetId: 'perc-analog-cowbell', drumModel: 'shaker', rhythmAlgorithm: 'tribalPoly' },
     }
   },
   'ultimae-drift': {
@@ -183,18 +189,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     macros: { space: 0.84, warmth: 0.68, movement: 0.46, density: 0.48 },
     flow: { enabled: true, bars: 16, depth: 0.55 },
     layers: {
-      drone: { timbre: 'root', volume: 0.60, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-deep-earth-root', volume: 0.60, droneStyle: 'infiniteRibbon' },
       chords: {
-        timbre: 'solina', volume: 0.56, density: 0.82, chordPattern: 'pulse', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-cell-solina', timbre: 'solina', volume: 0.56, density: 0.82, chordPattern: 'pulse', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 2450 },
         secondaryEnabled: true, secondaryTimbre: 'shimmer', secondaryVolume: 0.56, secondaryPattern: 'wave'
       },
-      bass: { bassStyle: 'pulse8', volume: 0.62, density: 0.72 },
-      melody: { timbre: 'bell', density: 0.42, melodyStyle: 'motif' },
-      kick: { volume: 0.42, density: 0.55 },
-      snare: { volume: 0.24, density: 0.50, drumModel: 'rim' },
-      hihat: { volume: 0.24, density: 0.45, drumModel: 'shakerHat' },
-      perc: { volume: 0.36, density: 0.45, drumModel: 'tablaTick' }
+      bass: { instrumentPresetId: 'bass-dub-roller', bassStyle: 'pulse8', volume: 0.62, density: 0.72 },
+      melody: { instrumentPresetId: 'melody-apollo-chime', timbre: 'bell', density: 0.44, melodyStyle: 'motif' },
+      kick: { instrumentPresetId: 'kick-acoustic-felt', volume: 0.42, density: 0.55, rhythmAlgorithm: 'halftime' },
+      snare: { instrumentPresetId: 'snare-crisp-rimshot', volume: 0.24, density: 0.50, drumModel: 'rim', rhythmAlgorithm: 'halftime' },
+      hihat: { instrumentPresetId: 'hat-organic-shaker', volume: 0.24, density: 0.45, drumModel: 'shakerHat', rhythmAlgorithm: 'halftime' },
+      perc: { instrumentPresetId: 'perc-analog-cowbell', volume: 0.36, density: 0.45, drumModel: 'tablaTick', rhythmAlgorithm: 'halftime' }
     }
   },
   'still-water': {
@@ -205,16 +211,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.94, reverbDecay: 9.2, reverbMix: 0.52, delayFeedback: 0.40 },
     macros: { space: 0.88, warmth: 0.56, movement: 0.26, density: 0.30 },
     layers: {
-      ...NO_DRUMS,
-      drone: { timbre: 'root', volume: 0.56, droneStyle: 'cluster' },
+      drone: { instrumentPresetId: 'drone-s1gns-aether', volume: 0.56, droneStyle: 'binauralBreath' },
       chords: {
-        timbre: 'wash', volume: 0.52, chordPattern: 'wave', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-ambient-wash', volume: 0.52, chordPattern: 'wave', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 1950 },
         secondaryEnabled: true, secondaryTimbre: 'air', secondaryVolume: 0.58, secondaryPattern: 'pad'
       },
-      bass: { bassStyle: 'pedal', volume: 0.30, density: 0.30 },
-      melody: { muted: true, timbre: 'celeste', density: 0.28, melodyStyle: 'bellDrops' },
-      perc: { muted: true, drumModel: 'vinylTick' },
+      bass: { instrumentPresetId: 'bass-deep-sub-808', bassStyle: 'infiniteDrone', volume: 0.34, density: 0.32 },
+      melody: { instrumentPresetId: 'melody-tape-flute', muted: true, density: 0.30, melodyStyle: 'pentatonicFlow' },
+      kick: { instrumentPresetId: 'kick-ambient-heartbeat', muted: true, rhythmAlgorithm: 'minimalClick' },
+      snare: { instrumentPresetId: 'snare-ghost-brush', muted: true, drumModel: 'brush', rhythmAlgorithm: 'minimalClick' },
+      hihat: { instrumentPresetId: 'hat-dark-felt-tick', muted: true, drumModel: 'shakerHat', rhythmAlgorithm: 'minimalClick' },
+      perc: { instrumentPresetId: 'perc-woodblock-pop', muted: true, drumModel: 'vinylTick', rhythmAlgorithm: 'minimalClick' },
     }
   },
   'rain-window': {
@@ -225,16 +233,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.80, reverbDecay: 4.8, reverbMix: 0.36, delayFeedback: 0.36 },
     macros: { space: 0.80, warmth: 0.68, movement: 0.28, density: 0.32 },
     layers: {
-      ...NO_DRUMS,
-      drone: { timbre: 'root', volume: 0.50, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-cathedral-cello', volume: 0.50, droneStyle: 'rootFifth' },
       chords: {
-        timbre: 'keys', volume: 0.54, chordPattern: 'broken', chordPace: '4-bars', chordTexture: 'octave',
+        instrumentPresetId: 'chords-nils-felt', volume: 0.54, chordPattern: 'broken', chordPace: '4-bars', chordTexture: 'octave',
         audioPatch: { filterCutoff: 2150 },
         secondaryEnabled: true, secondaryTimbre: 'shimmer', secondaryVolume: 0.50, secondaryPattern: 'wave'
       },
-      bass: { bassStyle: 'pedal', volume: 0.30, density: 0.30 },
-      melody: { timbre: 'celeste', density: 0.32, velocityMax: 70, melodyStyle: 'motif' },
-      perc: { muted: true, drumModel: 'shaker' },
+      bass: { instrumentPresetId: 'bass-jaco-fretless', bassStyle: 'pedal', volume: 0.34, density: 0.34 },
+      melody: { instrumentPresetId: 'melody-nordic-felt', density: 0.36, velocityMax: 72, melodyStyle: 'callResponse' },
+      kick: { instrumentPresetId: 'kick-acoustic-felt', muted: true, rhythmAlgorithm: 'composed' },
+      snare: { instrumentPresetId: 'snare-ghost-brush', muted: true, drumModel: 'brush', rhythmAlgorithm: 'composed' },
+      hihat: { instrumentPresetId: 'hat-organic-shaker', muted: true, drumModel: 'shakerHat', rhythmAlgorithm: 'composed' },
+      perc: { instrumentPresetId: 'perc-foley-raindrop', muted: true, drumModel: 'shaker', rhythmAlgorithm: 'composed' },
     }
   },
   'deep-dub': {
@@ -248,18 +258,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     macros: { space: 0.72, warmth: 0.64, movement: 0.42, density: 0.60 },
     flow: { enabled: true, bars: 16, depth: 0.6 },
     layers: {
-      drone: { timbre: 'root', volume: 0.40, density: 0.82, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-abyssal-sub', volume: 0.40, density: 0.82, droneStyle: 'subCatharsis' },
       chords: {
-        timbre: 'dub', volume: 0.60, density: 0.85, chordPattern: 'syncopated', chordPace: '4-bars',
+        instrumentPresetId: 'chords-dub-stabs', volume: 0.60, density: 0.85, chordPattern: 'offbeatEcho', chordPace: '4-bars',
         audioPatch: { filterCutoff: 920 },
         secondaryEnabled: true, secondaryTimbre: 'air', secondaryVolume: 0.48, secondaryPattern: 'pad'
       },
-      bass: { timbre: 'warm', volume: 0.72, density: 0.90, bassStyle: 'dubOffbeat' },
-      melody: { timbre: 'bell', volume: 0.30, density: 0.20, melodyStyle: 'bellDrops' },
-      kick: { volume: 0.90, density: 0.95, drumPatch: { pitch: 46, decay: 0.55, tone: 0.10, drive: 0.12 } },
-      snare: { volume: 0.40, density: 0.55, drumModel: 'clap', drumPatch: { decay: 0.20, tone: 0.18 } },
-      hihat: { volume: 0.34, density: 0.70, drumModel: 'closedHat', drumPatch: { tone: 0.0, decay: 0.05 } },
-      perc: { volume: 0.44, density: 0.55, drumModel: 'rim', drumPatch: { pitch: 48, decay: 0.16 } }
+      bass: { instrumentPresetId: 'bass-dub-roller', volume: 0.72, density: 0.90, bassStyle: 'dubOffbeat' },
+      melody: { instrumentPresetId: 'melody-glass-kalimba', volume: 0.30, density: 0.24, melodyStyle: 'bellDrops' },
+      kick: { instrumentPresetId: 'kick-berlin-909', volume: 0.90, density: 0.95, rhythmAlgorithm: 'fourOnFloor', drumPatch: { pitch: 46, decay: 0.55, tone: 0.10, drive: 0.12 } },
+      snare: { instrumentPresetId: 'snare-dub-echo-clap', volume: 0.40, density: 0.55, drumModel: 'clap', rhythmAlgorithm: 'fourOnFloor', drumPatch: { decay: 0.20, tone: 0.18 } },
+      hihat: { instrumentPresetId: 'hat-808-metallic', volume: 0.34, density: 0.70, drumModel: 'closedHat', rhythmAlgorithm: 'fourOnFloor', drumPatch: { tone: 0.0, decay: 0.05 } },
+      perc: { instrumentPresetId: 'perc-dub-conga', volume: 0.44, density: 0.55, drumModel: 'rim', rhythmAlgorithm: 'fourOnFloor', drumPatch: { pitch: 48, decay: 0.16 } }
     }
   },
   'night-rumble': {
@@ -273,18 +283,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     macros: { space: 0.78, warmth: 0.72, movement: 0.35, density: 0.50 },
     flow: { enabled: true, bars: 32, depth: 0.6 },
     layers: {
-      drone: { timbre: 'root', volume: 0.54, density: 0.90, droneStyle: 'pedalTonic' },
+      drone: { instrumentPresetId: 'drone-asura-fifth', volume: 0.54, density: 0.90, droneStyle: 'pedalTonic' },
       chords: {
-        timbre: 'dub', volume: 0.50, density: 0.52, chordPattern: 'euclidean', chordPace: '4-bars',
+        instrumentPresetId: 'chords-asura-monolith', volume: 0.50, density: 0.52, chordPattern: 'euclidean', chordPace: '4-bars',
         audioPatch: { filterCutoff: 640 },
         secondaryEnabled: true, secondaryTimbre: 'solina', secondaryVolume: 0.52, secondaryPattern: 'wave'
       },
-      bass: { timbre: 'warm', volume: 0.75, density: 0.95, bassStyle: 'dubOffbeat' },
-      melody: { muted: true, melodyStyle: 'off' },
-      kick: { volume: 0.95, density: 1, drumPatch: { pitch: 42, decay: 0.70, tone: 0.06, drive: 0.18 } },
-      snare: { volume: 0.30, density: 0.30, drumModel: 'rim', drumPatch: { decay: 0.24, tone: 0.12 } },
-      hihat: { volume: 0.26, density: 0.45, drumModel: 'closedHat', drumPatch: { tone: 0.0, decay: 0.05 } },
-      perc: { volume: 0.32, density: 0.40, drumModel: 'tick808', drumPatch: { pitch: 44, decay: 0.20 } }
+      bass: { instrumentPresetId: 'bass-acid-303', volume: 0.75, density: 0.95, bassStyle: 'dubOffbeat' },
+      melody: { instrumentPresetId: 'melody-pure-sine', muted: true, melodyStyle: 'off' },
+      kick: { instrumentPresetId: 'kick-industrial-crunch', volume: 0.95, density: 1, rhythmAlgorithm: 'fourOnFloor', drumPatch: { pitch: 42, decay: 0.70, tone: 0.06, drive: 0.18 } },
+      snare: { instrumentPresetId: 'snare-909-snappy', volume: 0.30, density: 0.30, drumModel: 'rim', rhythmAlgorithm: 'fourOnFloor', drumPatch: { decay: 0.24, tone: 0.12 } },
+      hihat: { instrumentPresetId: 'hat-808-metallic', volume: 0.26, density: 0.45, drumModel: 'closedHat', rhythmAlgorithm: 'fourOnFloor', drumPatch: { tone: 0.0, decay: 0.05 } },
+      perc: { instrumentPresetId: 'perc-modular-glitch', volume: 0.32, density: 0.40, drumModel: 'tick808', rhythmAlgorithm: 'fourOnFloor', drumPatch: { pitch: 44, decay: 0.20 } }
     }
   },
   'dusty-keys': {
@@ -297,18 +307,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     macros: { space: 0.56, warmth: 0.78, movement: 0.42, density: 0.62 },
     flow: { enabled: true, bars: 8, depth: 0.55 },
     layers: {
-      drone: { timbre: 'warm', volume: 0.22, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-analog-swarm', volume: 0.22, droneStyle: 'rootFifth' },
       chords: {
-        timbre: 'keys', volume: 0.64, density: 0.85, chordPattern: 'pad', chordPace: '2-bars',
+        instrumentPresetId: 'chords-dusty-rhodes', volume: 0.64, density: 0.85, chordPattern: 'pad', chordPace: '2-bars',
         audioPatch: { filterCutoff: 1450 },
         secondaryEnabled: true, secondaryTimbre: 'celeste', secondaryVolume: 0.30, secondaryPattern: 'wave'
       },
-      bass: { timbre: 'warm', volume: 0.82, density: 0.88, bassStyle: 'jazzWalk' },
-      melody: { timbre: 'keys', density: 0.32, melodyStyle: 'lofiHook' },
-      kick: { volume: 0.88, density: 0.75 },
-      snare: { volume: 0.68, density: 0.55, drumModel: 'brush' },
-      hihat: { volume: 0.34, density: 0.65, drumModel: 'closedHat' },
-      perc: { volume: 0.28, density: 0.45, drumModel: 'vinylTick' }
+      bass: { instrumentPresetId: 'bass-woody-upright', volume: 0.82, density: 0.88, bassStyle: 'jazzWalk' },
+      melody: { instrumentPresetId: 'melody-tape-flute', density: 0.34, melodyStyle: 'lofiHook' },
+      kick: { instrumentPresetId: 'kick-sp404-pillow', volume: 0.88, density: 0.75, rhythmAlgorithm: 'composed' },
+      snare: { instrumentPresetId: 'snare-tea-towel-70s', volume: 0.68, density: 0.55, drumModel: 'brush', rhythmAlgorithm: 'composed' },
+      hihat: { instrumentPresetId: 'hat-tape-sizzle', volume: 0.34, density: 0.65, drumModel: 'closedHat', rhythmAlgorithm: 'composed' },
+      perc: { instrumentPresetId: 'perc-woodblock-pop', volume: 0.28, density: 0.45, drumModel: 'vinylTick', rhythmAlgorithm: 'composed' }
     }
   },
   'late-train': {
@@ -322,18 +332,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     macros: { space: 0.58, warmth: 0.76, movement: 0.45, density: 0.60 },
     flow: { enabled: true, bars: 8, depth: 0.55 },
     layers: {
-      drone: { timbre: 'warm', volume: 0.22, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-abyssal-sub', volume: 0.22, droneStyle: 'pedalTonic' },
       chords: {
-        timbre: 'keys', volume: 0.62, density: 0.82, chordPattern: 'syncopated', chordPace: '2-bars',
+        instrumentPresetId: 'chords-kupla-cozy', volume: 0.62, density: 0.82, chordPattern: 'syncopated', chordPace: '2-bars',
         audioPatch: { filterCutoff: 1350 },
         secondaryEnabled: true, secondaryTimbre: 'solina', secondaryVolume: 0.32, secondaryPattern: 'pad'
       },
-      bass: { timbre: 'warm', volume: 0.80, density: 0.85, bassStyle: 'pedal' },
-      melody: { muted: true, timbre: 'celeste', density: 0.30, melodyStyle: 'lofiHook' },
-      kick: { volume: 0.86, density: 0.72 },
-      snare: { volume: 0.66, density: 0.54, drumModel: 'clap' },
-      hihat: { volume: 0.34, density: 0.62, drumModel: 'closedHat' },
-      perc: { volume: 0.26, density: 0.42, drumModel: 'shaker' }
+      bass: { instrumentPresetId: 'bass-motown-flatwound', volume: 0.80, density: 0.85, bassStyle: 'tresilloSub' },
+      melody: { instrumentPresetId: 'melody-celesta-bells', muted: true, density: 0.32, melodyStyle: 'callResponse' },
+      kick: { instrumentPresetId: 'kick-sp404-pillow', volume: 0.86, density: 0.72, rhythmAlgorithm: 'twoStep' },
+      snare: { instrumentPresetId: 'snare-sp404-thwack', volume: 0.66, density: 0.54, drumModel: 'clap', rhythmAlgorithm: 'twoStep' },
+      hihat: { instrumentPresetId: 'hat-tape-sizzle', volume: 0.34, density: 0.62, drumModel: 'closedHat', rhythmAlgorithm: 'twoStep' },
+      perc: { instrumentPresetId: 'perc-analog-cowbell', volume: 0.26, density: 0.42, drumModel: 'shaker', rhythmAlgorithm: 'twoStep' }
     }
   },
   'blue-hour': {
@@ -347,18 +357,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     macros: { space: 0.60, warmth: 0.76, movement: 0.50, density: 0.58 },
     flow: { enabled: true, bars: 8, depth: 0.6 },
     layers: {
-      drone: { timbre: 'root', volume: 0.24, density: 0.80, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-deep-earth-root', volume: 0.24, density: 0.80, droneStyle: 'quartalStack' },
       chords: {
-        timbre: 'keys', volume: 0.64, chordPattern: 'pulse', chordPace: '2-bars', chordTexture: 'octave',
+        instrumentPresetId: 'chords-church-organ', volume: 0.64, chordPattern: 'tripletFlow', chordPace: '2-bars', chordTexture: 'octave',
         audioPatch: { filterCutoff: 1500 },
         secondaryEnabled: true, secondaryTimbre: 'shimmer', secondaryVolume: 0.34, secondaryPattern: 'broken'
       },
-      bass: { timbre: 'warm', volume: 0.82, density: 0.88, bassStyle: 'jazzWalk' },
-      melody: { timbre: 'celeste', density: 0.30, melodyStyle: 'bellDrops' },
-      kick: { volume: 0.88, density: 0.74 },
-      snare: { volume: 0.66, density: 0.52, drumModel: 'brush' },
-      hihat: { volume: 0.34, drumModel: 'closedHat' },
-      perc: { volume: 0.28, density: 0.42, drumModel: 'conga' }
+      bass: { instrumentPresetId: 'bass-jaco-fretless', volume: 0.82, density: 0.88, bassStyle: 'syncopatedGroove' },
+      melody: { instrumentPresetId: 'melody-tape-flute', density: 0.32, melodyStyle: 'pentatonicFlow' },
+      kick: { instrumentPresetId: 'kick-acoustic-felt', volume: 0.88, density: 0.74, rhythmAlgorithm: 'halftime' },
+      snare: { instrumentPresetId: 'snare-ghost-brush', volume: 0.66, density: 0.52, drumModel: 'brush', rhythmAlgorithm: 'halftime' },
+      hihat: { instrumentPresetId: 'hat-tape-sizzle', volume: 0.34, drumModel: 'closedHat', rhythmAlgorithm: 'halftime' },
+      perc: { instrumentPresetId: 'perc-dub-conga', volume: 0.28, density: 0.42, drumModel: 'conga', rhythmAlgorithm: 'halftime' }
     }
   },
   'streamlight': {
@@ -372,18 +382,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     macros: { space: 0.64, warmth: 0.76, movement: 0.45, density: 0.54 },
     flow: { enabled: true, bars: 8, depth: 0.55 },
     layers: {
-      drone: { timbre: 'root', volume: 0.22, density: 0.80, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-granular-cloud', volume: 0.22, density: 0.80, droneStyle: 'binauralBreath' },
       chords: {
-        timbre: 'celeste', volume: 0.60, chordPattern: 'wave', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-celeste-hall', volume: 0.60, chordPattern: 'fallingArp', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 1600 },
         secondaryEnabled: true, secondaryTimbre: 'warm', secondaryVolume: 0.36, secondaryPattern: 'pad'
       },
-      bass: { timbre: 'warm', volume: 0.76, density: 0.65, bassStyle: 'pedal' },
-      melody: { timbre: 'keys', density: 0.28, melodyStyle: 'motif' },
-      kick: { volume: 0.84, density: 0.70 },
-      snare: { volume: 0.64, density: 0.50, drumModel: 'brush' },
-      hihat: { volume: 0.30, density: 0.55, drumModel: 'shakerHat' },
-      perc: { volume: 0.26, drumModel: 'woodblock' }
+      bass: { instrumentPresetId: 'bass-funk-pluck', volume: 0.76, density: 0.68, bassStyle: 'ukGarageSub' },
+      melody: { instrumentPresetId: 'melody-nordic-felt', density: 0.32, melodyStyle: 'motif' },
+      kick: { instrumentPresetId: 'kick-sp404-pillow', volume: 0.84, density: 0.70, rhythmAlgorithm: 'twoStep' },
+      snare: { instrumentPresetId: 'snare-dusty-paper', volume: 0.64, density: 0.50, drumModel: 'brush', rhythmAlgorithm: 'twoStep' },
+      hihat: { instrumentPresetId: 'hat-organic-shaker', volume: 0.30, density: 0.55, drumModel: 'shakerHat', rhythmAlgorithm: 'twoStep' },
+      perc: { instrumentPresetId: 'perc-woodblock-pop', volume: 0.26, drumModel: 'woodblock', rhythmAlgorithm: 'twoStep' }
     }
   },
   'cbl-hydroponic': {
@@ -397,17 +407,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     macros: { space: 0.80, warmth: 0.68, movement: 0.48, density: 0.50 },
     flow: { enabled: true, bars: 16, depth: 0.5 },
     layers: {
-      drone: { timbre: 'root', volume: 0.54, droneStyle: 'shiftingFifth' },
+      drone: { instrumentPresetId: 'drone-analog-swarm', volume: 0.54, droneStyle: 'shiftingFifth' },
       chords: {
-        timbre: 'shimmer', volume: 0.56, density: 0.82, chordPattern: 'pulse', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-cbl-hydroponic', volume: 0.56, density: 0.82, chordPattern: 'pulse', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 2550 },
         secondaryEnabled: true, secondaryTimbre: 'solina', secondaryVolume: 0.58, secondaryPattern: 'wave'
       },
-      bass: { timbre: 'warm', volume: 0.70, density: 0.88, bassStyle: 'psyRoll' },
-      melody: { timbre: 'bell', density: 0.48, melodyStyle: 'ostinato' },
-      snare: { volume: 0.28, density: 0.40, drumModel: 'rim' },
-      hihat: { volume: 0.34, density: 0.58, rhythmAlgorithm: 'polymetric', drumModel: 'shakerHat' },
-      perc: { volume: 0.35, density: 0.52, rhythmAlgorithm: 'densityBurst', drumModel: 'shaker' }
+      bass: { instrumentPresetId: 'bass-moog-24db', volume: 0.70, density: 0.88, bassStyle: 'minimalArp' },
+      melody: { instrumentPresetId: 'melody-analog-pluck', density: 0.48, melodyStyle: 'arpCascade' },
+      kick: { instrumentPresetId: 'kick-punch-click', rhythmAlgorithm: 'composed' },
+      snare: { instrumentPresetId: 'snare-crisp-rimshot', volume: 0.28, density: 0.40, drumModel: 'rim', rhythmAlgorithm: 'composed' },
+      hihat: { instrumentPresetId: 'hat-polyrhythm', volume: 0.34, density: 0.58, rhythmAlgorithm: 'polymetric', drumModel: 'shakerHat' },
+      perc: { instrumentPresetId: 'perc-analog-cowbell', volume: 0.35, density: 0.52, rhythmAlgorithm: 'densityBurst', drumModel: 'shaker' }
     }
   },
   'cbl-interloper': {
@@ -421,18 +432,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     macros: { space: 0.80, warmth: 0.70, movement: 0.52, density: 0.54 },
     flow: { enabled: true, bars: 16, depth: 0.55 },
     layers: {
-      drone: { timbre: 'root', volume: 0.52, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-asura-fifth', volume: 0.52, droneStyle: 'rootFifth' },
       chords: {
-        timbre: 'solina', volume: 0.56, density: 0.78, chordPattern: 'pulse', chordPace: '4-bars', chordTexture: 'sub5th',
+        instrumentPresetId: 'chords-cell-solina', volume: 0.56, density: 0.78, chordPattern: 'pendulumArp', chordPace: '4-bars', chordTexture: 'sub5th',
         audioPatch: { filterCutoff: 2200 },
         secondaryEnabled: true, secondaryTimbre: 'shimmer', secondaryVolume: 0.55, secondaryPattern: 'broken'
       },
-      bass: { timbre: 'warm', volume: 0.72, density: 0.90, bassStyle: 'psyRoll' },
-      melody: { timbre: 'glass', density: 0.42, melodyStyle: 'motif' },
-      kick: { volume: 0.80, density: 0.65 },
-      snare: { volume: 0.34, density: 0.40, drumModel: 'clap' },
-      hihat: { volume: 0.34, density: 0.60, rhythmAlgorithm: 'euclidean', drumModel: 'closedHat' },
-      perc: { volume: 0.40, density: 0.52, rhythmAlgorithm: 'markov', drumModel: 'conga' }
+      bass: { instrumentPresetId: 'bass-reese-dark', volume: 0.72, density: 0.90, bassStyle: 'berlinSequence' },
+      melody: { instrumentPresetId: 'melody-glass-kalimba', density: 0.42, melodyStyle: 'berlinLead' },
+      kick: { instrumentPresetId: 'kick-berlin-909', volume: 0.80, density: 0.65, rhythmAlgorithm: 'euclidean' },
+      snare: { instrumentPresetId: 'snare-dub-echo-clap', volume: 0.34, density: 0.40, drumModel: 'clap', rhythmAlgorithm: 'euclidean' },
+      hihat: { instrumentPresetId: 'hat-909-crisp', volume: 0.34, density: 0.60, rhythmAlgorithm: 'euclidean', drumModel: 'closedHat' },
+      perc: { instrumentPresetId: 'perc-dub-conga', volume: 0.40, density: 0.52, rhythmAlgorithm: 'markov', drumModel: 'conga' }
     }
   },
   'cbl-carbon-oasis': {
@@ -446,18 +457,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     flow: { enabled: true, bars: 16, depth: 0.55 },
     macros: { space: 0.82, warmth: 0.72, movement: 0.48, density: 0.52 },
     layers: {
-      drone: { timbre: 'root', volume: 0.52, density: 0.85, droneStyle: 'rootOctave' },
+      drone: { instrumentPresetId: 'drone-s1gns-aether', volume: 0.52, density: 0.85, droneStyle: 'rootOctave' },
       chords: {
-        timbre: 'solina', volume: 0.56, density: 0.82, chordPattern: 'pulse', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-cell-solina', volume: 0.56, density: 0.82, chordPattern: 'risingArp', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 2600 },
         secondaryEnabled: true, secondaryTimbre: 'air', secondaryVolume: 0.56, secondaryPattern: 'wave'
       },
-      bass: { timbre: 'warm', volume: 0.70, density: 0.90, bassStyle: 'pulse8' },
-      melody: { timbre: 'celeste', volume: 0.40, density: 0.46, melodyStyle: 'ostinato' },
-      kick: { volume: 0.78, density: 0.62 },
-      snare: { volume: 0.32, density: 0.40, drumModel: 'rim' },
-      hihat: { volume: 0.34, density: 0.62, rhythmAlgorithm: 'polymetric', drumModel: 'closedHat' },
-      perc: { volume: 0.38, density: 0.55, rhythmAlgorithm: 'densityBurst', drumModel: 'tablaTick' }
+      bass: { instrumentPresetId: 'bass-deep-sub-808', volume: 0.70, density: 0.90, bassStyle: 'octaveGlide' },
+      melody: { instrumentPresetId: 'melody-apollo-chime', volume: 0.40, density: 0.46, melodyStyle: 'endlessStream' },
+      kick: { instrumentPresetId: 'kick-sub-808-boom', volume: 0.78, density: 0.62, rhythmAlgorithm: 'rolling16' },
+      snare: { instrumentPresetId: 'snare-crisp-rimshot', volume: 0.32, density: 0.40, drumModel: 'rim', rhythmAlgorithm: 'rolling16' },
+      hihat: { instrumentPresetId: 'hat-polyrhythm', volume: 0.34, density: 0.62, rhythmAlgorithm: 'polymetric', drumModel: 'closedHat' },
+      perc: { instrumentPresetId: 'perc-analog-cowbell', volume: 0.38, density: 0.55, rhythmAlgorithm: 'densityBurst', drumModel: 'tablaTick' }
     }
   },
   'nils-felt-hall': {
@@ -468,18 +479,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.90, reverbDecay: 6.4, reverbMix: 0.42, delayFeedback: 0.35 },
     macros: { space: 0.88, warmth: 0.84, movement: 0.32, density: 0.38 },
     layers: {
-      drone: { timbre: 'root', volume: 0.48, droneStyle: 'rootOctave' },
+      drone: { instrumentPresetId: 'drone-cathedral-cello', volume: 0.48, droneStyle: 'rootOctave' },
       chords: {
-        timbre: 'celeste', volume: 0.62, density: 0.80, chordPattern: 'broken', chordPace: '4-bars', chordTexture: 'octave',
+        instrumentPresetId: 'chords-nils-felt', volume: 0.62, density: 0.80, chordPattern: 'broken', chordPace: '4-bars', chordTexture: 'octave',
         audioPatch: { filterCutoff: 2250 },
         secondaryEnabled: true, secondaryTimbre: 'air', secondaryVolume: 0.54, secondaryPattern: 'wave'
       },
-      bass: { timbre: 'warm', volume: 0.50, density: 0.45, bassStyle: 'pedal' },
-      melody: { timbre: 'keys', volume: 0.42, density: 0.36, velocityMax: 78, melodyStyle: 'neoclassical' },
-      kick: { muted: true, volume: 0.1 },
-      snare: { muted: true, volume: 0.1, drumModel: 'rim' },
-      hihat: { muted: true, volume: 0.1, drumModel: 'shakerHat' },
-      perc: { volume: 0.20, density: 0.25, rhythmAlgorithm: 'probabilistic', drumModel: 'vinylTick' }
+      bass: { instrumentPresetId: 'bass-woody-upright', volume: 0.50, density: 0.45, bassStyle: 'fifthPendulum' },
+      melody: { instrumentPresetId: 'melody-nordic-felt', volume: 0.42, density: 0.38, velocityMax: 78, melodyStyle: 'neoclassical' },
+      kick: { instrumentPresetId: 'kick-acoustic-felt', muted: true, volume: 0.1, rhythmAlgorithm: 'probabilistic' },
+      snare: { instrumentPresetId: 'snare-dusty-paper', muted: true, volume: 0.1, drumModel: 'rim', rhythmAlgorithm: 'probabilistic' },
+      hihat: { instrumentPresetId: 'hat-dark-felt-tick', muted: true, volume: 0.1, drumModel: 'shakerHat', rhythmAlgorithm: 'probabilistic' },
+      perc: { instrumentPresetId: 'perc-modular-glitch', volume: 0.20, density: 0.25, rhythmAlgorithm: 'probabilistic', drumModel: 'vinylTick' }
     }
   },
   'solar-fields-orbit': {
@@ -492,18 +503,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     flow: { enabled: true, bars: 16, depth: 0.5 },
     macros: { space: 0.84, warmth: 0.66, movement: 0.52, density: 0.54 },
     layers: {
-      drone: { timbre: 'air', volume: 0.54, droneStyle: 'shiftingFifth' },
+      drone: { instrumentPresetId: 'drone-granular-cloud', volume: 0.54, droneStyle: 'quartalStack' },
       chords: {
-        timbre: 'glass', volume: 0.54, density: 0.78, chordPattern: 'cluster', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-ambient-wash', volume: 0.54, density: 0.78, chordPattern: 'cluster', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 2600 },
         secondaryEnabled: true, secondaryTimbre: 'shimmer', secondaryVolume: 0.56, secondaryPattern: 'broken'
       },
-      bass: { timbre: 'warm', volume: 0.72, density: 0.92, bassStyle: 'psyRoll' },
-      melody: { timbre: 'celeste', volume: 0.38, density: 0.58, melodyStyle: 'ostinato' },
-      kick: { volume: 0.82, density: 0.68 },
-      snare: { volume: 0.34, density: 0.45, drumModel: 'rim' },
-      hihat: { volume: 0.36, density: 0.68, rhythmAlgorithm: 'euclidean', drumModel: 'shakerHat' },
-      perc: { volume: 0.40, density: 0.58, rhythmAlgorithm: 'markov', drumModel: 'tick808' }
+      bass: { instrumentPresetId: 'bass-moog-24db', volume: 0.72, density: 0.92, bassStyle: 'poly5Bass' },
+      melody: { instrumentPresetId: 'melody-analog-pluck', volume: 0.38, density: 0.58, melodyStyle: 'arpCascade' },
+      kick: { instrumentPresetId: 'kick-punch-click', volume: 0.82, density: 0.68, rhythmAlgorithm: 'rolling16' },
+      snare: { instrumentPresetId: 'snare-909-snappy', volume: 0.34, density: 0.45, drumModel: 'rim', rhythmAlgorithm: 'rolling16' },
+      hihat: { instrumentPresetId: 'hat-909-crisp', volume: 0.36, density: 0.68, rhythmAlgorithm: 'rolling16', drumModel: 'shakerHat' },
+      perc: { instrumentPresetId: 'perc-modular-glitch', volume: 0.40, density: 0.58, rhythmAlgorithm: 'markov', drumModel: 'tick808' }
     }
   },
   'berlin-dub-techno': {
@@ -516,18 +527,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.82, reverbDecay: 4.8, reverbMix: 0.38, delayFeedback: 0.62, masterDrive: 0.14 },
     flow: { enabled: true, bars: 16, depth: 0.62 },
     layers: {
-      drone: { timbre: 'root', volume: 0.42, density: 0.85, droneStyle: 'shiftingFifth' },
+      drone: { instrumentPresetId: 'drone-abyssal-sub', volume: 0.42, density: 0.85, droneStyle: 'shiftingFifth' },
       chords: {
-        timbre: 'dub', volume: 0.64, density: 0.88, chordPattern: 'syncopated', chordPace: '4-bars',
+        instrumentPresetId: 'chords-dub-stabs', volume: 0.64, density: 0.88, chordPattern: 'syncopated', chordPace: '4-bars',
         audioPatch: { filterCutoff: 1080 },
         secondaryEnabled: true, secondaryTimbre: 'wash', secondaryVolume: 0.50, secondaryPattern: 'pad'
       },
-      bass: { timbre: 'warm', volume: 0.72, density: 0.94, bassStyle: 'psyRoll' },
-      melody: { muted: true, timbre: 'glass', volume: 0.28, density: 0.20, melodyStyle: 'bellDrops' },
-      kick: { volume: 0.94, density: 0.96, drumPatch: { pitch: 44, decay: 0.65, tone: 0.08, drive: 0.16 } },
-      snare: { volume: 0.36, density: 0.52, drumModel: 'clap', drumPatch: { decay: 0.22, tone: 0.15 } },
-      hihat: { volume: 0.34, density: 0.72, drumModel: 'shakerHat', drumPatch: { tone: 0.0, decay: 0.06 } },
-      perc: { volume: 0.42, density: 0.58, drumModel: 'clave', drumPatch: { pitch: 46, decay: 0.18 } }
+      bass: { instrumentPresetId: 'bass-dub-roller', volume: 0.72, density: 0.94, bassStyle: 'psyRoll' },
+      melody: { instrumentPresetId: 'melody-analog-pluck', muted: true, volume: 0.28, density: 0.24, melodyStyle: 'berlinLead' },
+      kick: { instrumentPresetId: 'kick-berlin-909', volume: 0.94, density: 0.96, rhythmAlgorithm: 'fourOnFloor', drumPatch: { pitch: 44, decay: 0.65, tone: 0.08, drive: 0.16 } },
+      snare: { instrumentPresetId: 'snare-dub-echo-clap', volume: 0.36, density: 0.52, drumModel: 'clap', rhythmAlgorithm: 'fourOnFloor', drumPatch: { decay: 0.22, tone: 0.15 } },
+      hihat: { instrumentPresetId: 'hat-808-metallic', volume: 0.34, density: 0.72, drumModel: 'shakerHat', rhythmAlgorithm: 'fourOnFloor', drumPatch: { tone: 0.0, decay: 0.06 } },
+      perc: { instrumentPresetId: 'perc-metal-rim-ping', volume: 0.42, density: 0.58, drumModel: 'clave', rhythmAlgorithm: 'fourOnFloor', drumPatch: { pitch: 46, decay: 0.18 } }
     }
   },
   'jon-hopkins-pulse': {
@@ -541,18 +552,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     flow: { enabled: true, bars: 16, depth: 0.5 },
     macros: { space: 0.80, warmth: 0.72, movement: 0.55, density: 0.56 },
     layers: {
-      drone: { timbre: 'root', volume: 0.50, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-analog-swarm', volume: 0.50, droneStyle: 'cluster' },
       chords: {
-        timbre: 'shimmer', volume: 0.54, density: 0.80, chordPattern: 'cluster', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-shimmer-cathedral', volume: 0.54, density: 0.80, chordPattern: 'euclidean', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 2550 },
         secondaryEnabled: true, secondaryTimbre: 'solina', secondaryVolume: 0.54, secondaryPattern: 'pulse'
       },
-      bass: { timbre: 'warm', volume: 0.68, density: 0.88, bassStyle: 'pulse8' },
-      melody: { timbre: 'celeste', volume: 0.44, density: 0.50, melodyStyle: 'ostinato' },
-      kick: { volume: 0.84, density: 0.60 },
-      snare: { volume: 0.36, density: 0.45, drumModel: 'clap' },
-      hihat: { volume: 0.34, density: 0.64, rhythmAlgorithm: 'probabilistic', drumModel: 'shakerHat' },
-      perc: { volume: 0.44, density: 0.62, rhythmAlgorithm: 'densityBurst', drumModel: 'conga' }
+      bass: { instrumentPresetId: 'bass-acid-303', volume: 0.68, density: 0.88, bassStyle: 'acidLine' },
+      melody: { instrumentPresetId: 'melody-celesta-bells', volume: 0.44, density: 0.50, melodyStyle: 'ostinato' },
+      kick: { instrumentPresetId: 'kick-industrial-crunch', volume: 0.84, density: 0.60, rhythmAlgorithm: 'tribalPoly' },
+      snare: { instrumentPresetId: 'snare-909-snappy', volume: 0.36, density: 0.45, drumModel: 'clap', rhythmAlgorithm: 'tribalPoly' },
+      hihat: { instrumentPresetId: 'hat-polyrhythm', volume: 0.34, density: 0.64, rhythmAlgorithm: 'probabilistic', drumModel: 'shakerHat' },
+      perc: { instrumentPresetId: 'perc-dub-conga', volume: 0.44, density: 0.62, rhythmAlgorithm: 'densityBurst', drumModel: 'conga' }
     }
   },
   'eno-apollo-zero': {
@@ -563,16 +574,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.98, reverbDecay: 9.8, reverbMix: 0.55, delayFeedback: 0.48 },
     macros: { space: 0.95, warmth: 0.60, movement: 0.24, density: 0.28 },
     layers: {
-      ...NO_DRUMS,
-      drone: { timbre: 'air', volume: 0.58, droneStyle: 'cluster' },
+      drone: { instrumentPresetId: 'drone-singing-bowl', volume: 0.58, droneStyle: 'infiniteRibbon' },
       chords: {
-        timbre: 'strings', volume: 0.62, density: 0.85, chordPattern: 'wave', chordPace: '4-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-s1gns-ethereal', volume: 0.62, density: 0.85, chordPattern: 'eternalDrone', chordPace: '4-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 2650 },
         secondaryEnabled: true, secondaryTimbre: 'shimmer', secondaryVolume: 0.62, secondaryPattern: 'cluster'
       },
-      bass: { bassStyle: 'pedal', volume: 0.28, density: 0.25 },
-      melody: { muted: true, timbre: 'glass', volume: 0.32, density: 0.26, melodyStyle: 'bellDrops' },
-      perc: { muted: true, drumModel: 'glassDrop' },
+      bass: { instrumentPresetId: 'bass-deep-sub-808', bassStyle: 'breathingSub', volume: 0.30, density: 0.28 },
+      melody: { instrumentPresetId: 'melody-apollo-chime', muted: true, volume: 0.32, density: 0.28, melodyStyle: 'cinematicArc' },
+      kick: { instrumentPresetId: 'kick-ambient-heartbeat', muted: true, rhythmAlgorithm: 'minimalClick' },
+      snare: { instrumentPresetId: 'snare-ghost-brush', muted: true, drumModel: 'brush', rhythmAlgorithm: 'minimalClick' },
+      hihat: { instrumentPresetId: 'hat-dark-felt-tick', muted: true, drumModel: 'shakerHat', rhythmAlgorithm: 'minimalClick' },
+      perc: { instrumentPresetId: 'perc-foley-raindrop', muted: true, drumModel: 'glassDrop', rhythmAlgorithm: 'minimalClick' },
     }
   },
   'tokyo-midnight-rain': {
@@ -586,18 +599,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     flow: { enabled: true, bars: 8, depth: 0.55 },
     macros: { space: 0.60, warmth: 0.80, movement: 0.44, density: 0.56 },
     layers: {
-      drone: { timbre: 'root', volume: 0.24, density: 0.80, droneStyle: 'rootFifth' },
+      drone: { instrumentPresetId: 'drone-deep-earth-root', volume: 0.24, density: 0.80, droneStyle: 'rootFifth' },
       chords: {
-        timbre: 'keys', volume: 0.64, density: 0.84, chordPattern: 'wave', chordPace: '2-bars', chordTexture: 'shimmer',
+        instrumentPresetId: 'chords-dusty-rhodes', volume: 0.64, density: 0.84, chordPattern: 'tripletFlow', chordPace: '2-bars', chordTexture: 'shimmer',
         audioPatch: { filterCutoff: 1480 },
         secondaryEnabled: true, secondaryTimbre: 'celeste', secondaryVolume: 0.32, secondaryPattern: 'wave'
       },
-      bass: { timbre: 'warm', volume: 0.82, density: 0.88, bassStyle: 'jazzWalk' },
-      melody: { timbre: 'celeste', volume: 0.36, density: 0.32, velocityMax: 76, melodyStyle: 'lofiHook' },
-      kick: { volume: 0.88, density: 0.72 },
-      snare: { volume: 0.68, density: 0.55, drumModel: 'brush' },
-      hihat: { volume: 0.36, density: 0.60, drumModel: 'closedHat' },
-      perc: { volume: 0.30, density: 0.40, drumModel: 'clave' }
+      bass: { instrumentPresetId: 'bass-motown-flatwound', volume: 0.82, density: 0.88, bassStyle: 'jazzWalk' },
+      melody: { instrumentPresetId: 'melody-celesta-bells', volume: 0.36, density: 0.34, velocityMax: 76, melodyStyle: 'lofiHook' },
+      kick: { instrumentPresetId: 'kick-sp404-pillow', volume: 0.88, density: 0.72, rhythmAlgorithm: 'twoStep' },
+      snare: { instrumentPresetId: 'snare-tea-towel-70s', volume: 0.68, density: 0.55, drumModel: 'brush', rhythmAlgorithm: 'twoStep' },
+      hihat: { instrumentPresetId: 'hat-tape-sizzle', volume: 0.36, density: 0.60, drumModel: 'closedHat', rhythmAlgorithm: 'twoStep' },
+      perc: { instrumentPresetId: 'perc-metal-rim-ping', volume: 0.30, density: 0.40, drumModel: 'clave', rhythmAlgorithm: 'twoStep' }
     }
   },
   'cathedral-adagio': {
@@ -608,16 +621,18 @@ const SCENE_TUNING: Record<string, Tuning> = {
     effectsPatch: { reverbSize: 0.96, reverbDecay: 9.0, reverbMix: 0.52, delayFeedback: 0.42 },
     macros: { space: 0.94, warmth: 0.75, movement: 0.32, density: 0.46 },
     layers: {
-      ...NO_DRUMS,
-      drone: { timbre: 'root', volume: 0.56, droneStyle: 'pedalTonic' },
+      drone: { instrumentPresetId: 'drone-cathedral-cello', volume: 0.56, droneStyle: 'subCatharsis' },
       chords: {
-        timbre: 'solina', volume: 0.66, density: 0.90, chordPattern: 'wave', chordPace: '4-bars', chordTexture: 'octave',
+        instrumentPresetId: 'chords-church-organ', volume: 0.66, density: 0.90, chordPattern: 'cathedralChoir', chordPace: '4-bars', chordTexture: 'octave',
         audioPatch: { filterCutoff: 2500 },
         secondaryEnabled: true, secondaryTimbre: 'strings', secondaryVolume: 0.64, secondaryPattern: 'pad'
       },
-      bass: { timbre: 'warm', volume: 0.58, density: 0.45, bassStyle: 'pedal' },
-      melody: { muted: true, timbre: 'strings', volume: 0.40, density: 0.34, melodyStyle: 'neoclassical' },
-      perc: { muted: true, drumModel: 'tablaTick' },
+      bass: { instrumentPresetId: 'bass-ambient-pedal', volume: 0.58, density: 0.45, bassStyle: 'pedal' },
+      melody: { instrumentPresetId: 'melody-tape-flute', muted: true, volume: 0.40, density: 0.34, melodyStyle: 'neoclassical' },
+      kick: { instrumentPresetId: 'kick-acoustic-felt', muted: true, rhythmAlgorithm: 'minimalClick' },
+      snare: { instrumentPresetId: 'snare-ghost-brush', muted: true, drumModel: 'brush', rhythmAlgorithm: 'minimalClick' },
+      hihat: { instrumentPresetId: 'hat-dark-felt-tick', muted: true, drumModel: 'shakerHat', rhythmAlgorithm: 'minimalClick' },
+      perc: { instrumentPresetId: 'perc-analog-cowbell', muted: true, drumModel: 'tablaTick', rhythmAlgorithm: 'minimalClick' },
     }
   },
 };
@@ -658,11 +673,28 @@ export function createSession(sceneId = 'dorian-dawn', seed = 142857): JamSessio
   if (scene.id === 'cbl-interloper') { const h = layers.find(l => l.id === 'hihat'); if (h) h.settings.rhythmAlgorithm = 'euclidean'; const p = layers.find(l => l.id === 'perc'); if (p) p.settings.rhythmAlgorithm = 'markov'; }
   for (const layer of layers) {
     const t = tuning.layers?.[layer.id]; if (!t) continue;
+    if (t.instrumentPresetId) {
+      const preset = getInstrumentPresetById(t.instrumentPresetId);
+      if (preset) {
+        if (preset.settings.timbre) layer.settings.timbre = preset.settings.timbre;
+        if (preset.settings.audioPatch) layer.settings.audioPatch = { ...preset.settings.audioPatch };
+        if (preset.settings.drumPatch) layer.settings.drumPatch = { ...preset.settings.drumPatch };
+        if (preset.settings.drumModel) layer.settings.drumModel = preset.settings.drumModel;
+        if (preset.settings.rhythmAlgorithm) layer.settings.rhythmAlgorithm = preset.settings.rhythmAlgorithm;
+        if (preset.settings.chordPattern) layer.settings.chordPattern = preset.settings.chordPattern;
+        if (preset.settings.chordTexture) layer.settings.chordTexture = preset.settings.chordTexture;
+        if (preset.settings.secondaryEnabled !== undefined) layer.settings.secondaryEnabled = preset.settings.secondaryEnabled;
+        if (preset.settings.secondaryTimbre) layer.settings.secondaryTimbre = preset.settings.secondaryTimbre;
+        if (preset.settings.secondaryVolume !== undefined) layer.settings.secondaryVolume = preset.settings.secondaryVolume;
+        if (preset.settings.secondaryPattern) layer.settings.secondaryPattern = preset.settings.secondaryPattern;
+        layer.settings.instrumentPresetId = preset.id;
+      }
+    }
     if (t.volume !== undefined) layer.volume = t.volume; if (t.muted !== undefined) layer.muted = t.muted;
     if (t.density !== undefined) layer.settings.density = t.density; if (t.timbre) layer.settings.timbre = t.timbre;
     if (t.velocityMax !== undefined) layer.settings.velocityMax = t.velocityMax; if (t.humanizeMs !== undefined) layer.settings.humanizeMs = t.humanizeMs;
-    if (t.audioPatch) layer.settings.audioPatch = { ...t.audioPatch };
-    if (t.drumPatch) layer.settings.drumPatch = { ...t.drumPatch };
+    if (t.audioPatch) layer.settings.audioPatch = (scene.id === 'ultimae-drift' && layer.id === 'chords') ? { ...t.audioPatch } : { ...(layer.settings.audioPatch || {}), ...t.audioPatch };
+    if (t.drumPatch) layer.settings.drumPatch = { ...(layer.settings.drumPatch || {}), ...t.drumPatch };
     if (t.drumModel) layer.settings.drumModel = t.drumModel;
     if (t.droneStyle) layer.settings.droneStyle = t.droneStyle;
     if (t.melodyStyle) layer.settings.melodyStyle = t.melodyStyle;

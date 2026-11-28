@@ -1567,6 +1567,11 @@ export function detectActiveInstrumentPreset(layer: JamLayer): InstrumentPreset 
   const presets = getInstrumentPresets(layer.role, layer.drumVoice);
   if (presets.length === 0) return undefined;
 
+  if (layer.settings.instrumentPresetId) {
+    const byId = presets.find(p => p.id === layer.settings.instrumentPresetId);
+    if (byId) return byId;
+  }
+
   if (layer.role === 'drum') {
     const exactDrum = presets.find(p => {
       const pPitch = p.settings.drumPatch?.pitch;
@@ -1635,6 +1640,7 @@ export function applyInstrumentPreset(
     const mergedSettings: LayerSettings = {
       ...layer.settings,
       ...preset.settings,
+      instrumentPresetId: preset.id,
       audioPatch: preset.settings.audioPatch
         ? { ...preset.settings.audioPatch }
         : layer.settings.audioPatch,
