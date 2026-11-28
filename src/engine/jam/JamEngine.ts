@@ -324,6 +324,7 @@ export class JamEngine {
     sequencerBarInBlock: 0,
     lastSequencerBar: -1,
   };
+  private arrangementMutedLayers = new Set<string>();
   private pads = new Map<string, AmbientSynth>();
   private secondaryPads = new Map<string, AmbientSynth>();
   private composer = new JamComposer();
@@ -717,6 +718,7 @@ export class JamEngine {
     this.arrangement.sequencerIndex = 0;
     this.arrangement.sequencerBarInBlock = 0;
     this.arrangement.lastSequencerBar = -1;
+    this.arrangementMutedLayers.clear();
   }
   private syncVoiceBudgets(): void {
     for (const layer of this.state.layers) {
@@ -841,7 +843,7 @@ export class JamEngine {
               }
             }
             let changedMacros = false;
-            if (currentBlock && (currentBar > 0 || transitioned) && currentBlock.macroTargets) {
+            if (this.state.macroAutomationEnabled && currentBlock && (currentBar > 0 || transitioned) && currentBlock.macroTargets) {
               for (const [name, targetVal] of Object.entries(currentBlock.macroTargets) as [MacroName, number][]) {
                 if (targetVal !== undefined) {
                   const cur = this.state.macros[name];
@@ -1008,10 +1010,15 @@ export class JamEngine {
     if (keys.length === 1 && patch.effectsPatch) { const changed = [...new Set([...Object.keys(old.effectsPatch || {}), ...Object.keys(patch.effectsPatch)])].filter(key => (old.effectsPatch as Record<string, number> | undefined)?.[key] !== (patch.effectsPatch as Record<string, number>)[key]); if (changed.length === 1 && Object.hasOwn(patch.effectsPatch, changed[0])) historyGroup = `fx:${changed[0]}`; }
     if (keys.length === 1 && patch.modRoutes && old.modRoutes?.length === patch.modRoutes.length) { const changed = patch.modRoutes.filter(route => JSON.stringify(route) !== JSON.stringify(old.modRoutes!.find(r => r.id === route.id))); if (changed.length === 1) { const route = changed[0]; const prior = old.modRoutes.find(r => r.id === route.id); if (prior && prior.depth !== route.depth && prior.source === route.source && prior.destination === route.destination && prior.enabled === route.enabled) historyGroup = `mod:${route.id}:depth`; } }
     if (patch.lowResource !== undefined) this.syncVoiceBudgets();
+    if (patch.macroAutomationEnabled !== undefined && patch.flow === undefined) {
+      const curFlow = this.state.flow ?? { enabled: false, bars: 16, depth: 0.5 };
+      this.state.flow = { ...curFlow, enabled: !!this.state.macroAutomationEnabled };
+    }
     this.applySound(); this.remember(historyGroup); this.notify();
   }
   updateLayer(layerId: string, patch: Partial<JamLayer>): void {
     const layer = this.state.layers.find(l => l.id === layerId); if (!layer) return;
+    if (patch.muted !== undefined) this.arrangementMutedLayers.delete(layerId);
     if ((patch.outputId !== undefined && patch.outputId !== layer.outputId) || (patch.channel !== undefined && patch.channel !== layer.channel) || patch.muted === true) this.midi.releaseNotesForLayer(layerId);
     if (patch.frozen && !layer.frozen) {
       const beat = this.getPosition().beat; const start = Math.max(0, beat - 16);
@@ -1174,6 +1181,13 @@ export class JamEngine {
     const previous = this.state; this.state = createSession(sceneId, previous.seed);
     this.state.outputMode = previous.outputMode; this.state.globalOutputId = previous.globalOutputId; this.state.lowResource = previous.lowResource; this.state.pinned = previous.pinned; if (previous.pinnedParams) this.state.pinnedParams = sanitizePinnedParams(previous.pinnedParams, this.state);
     this.state.sequencerEnabled = previous.sequencerEnabled ?? true;
+    const prevMacroAuto = previous.macroAutomationEnabled ?? false;
+    this.state.macroAutomationEnabled = prevMacroAuto;
+    if (this.state.flow) {
+      this.state.flow = { ...this.state.flow, enabled: prevMacroAuto };
+    } else if (prevMacroAuto) {
+      this.state.flow = { enabled: true, bars: 16, depth: 0.5 };
+    }
     this.arrangement.sequencerEnabled = this.state.sequencerEnabled;
     this.arrangement.sequencerBlocks = createSceneSequence(this.state.sceneId, this.state.style);
     this.state.sequence = clone(this.arrangement.sequencerBlocks);
@@ -1205,8 +1219,7 @@ export class JamEngine {
    * Evolve. Re-rolls the composer (progression, voicing, rhythm, melodic character), nudges densities and may rotate the
    * chord and melody timbres. Loudness-Safe normalization stabilizes overall acoustic loudness so the mix never spikes or drops.
    */
-  mutate(loudnessSafe = true): void {
-    const energyBefore = this.calculatePerceivedLoudness();
+  mutate(_loudnessSafe = true): void {
     this.composer.vary(); const rng = new PRNG(streamSeed(this.state.seed, 'mutation', this.history.length)); const notes: string[] = [];
     this.state.layers = this.state.layers.map(layer => {
       if (layer.locked || layer.frozen) return layer;
@@ -1214,18 +1227,6 @@ export class JamEngine {
       if (palette && palette.includes(timbre) && rng.chance(0.55)) { const options = palette.filter(t => t !== timbre); timbre = rng.pick(options); notes.push(`${layer.name}: ${timbre}`); }
       return { ...layer, settings: { ...layer.settings, timbre, density: clamp(layer.settings.density + rng.range(-0.1, 0.1) * this.state.macros.movement, layer.settings.mutationDensityMin ?? 0, layer.settings.mutationDensityMax ?? 1) } };
     });
-
-    if (loudnessSafe) {
-      const energyAfter = this.calculatePerceivedLoudness();
-      const ratio = energyBefore / Math.max(0.05, energyAfter);
-      const compensation = clamp(Math.pow(ratio, 0.65), 0.86, 1.16);
-      if (Math.abs(compensation - 1) > 0.015) {
-        this.state.layers = this.state.layers.map(l => {
-          if (l.locked || l.frozen) return l;
-          return { ...l, volume: clamp(Number((l.volume * compensation).toFixed(2)), 0.05, 1) };
-        });
-      }
-    }
 
     if (this.running) this.pendingEvolve = true;
     this.addChange('Variation · Motive und Groove' + (notes.length ? ` · ${notes.join(', ')}` : '')); this.remember(); this.applySound(); this.notify();
@@ -1255,7 +1256,6 @@ export class JamEngine {
    * Atmosphere is guaranteed to stay <= 0.10.
    */
   radicalRandomize(options: { keepBpm?: boolean; keepKey?: boolean } = {}): void {
-    const energyBefore = this.calculatePerceivedLoudness();
     const rng = new PRNG(Math.floor(nowPerf()) ^ this.state.seed ^ Math.floor(Math.random() * 1000000));
     const notes: string[] = [];
 
@@ -1411,18 +1411,7 @@ export class JamEngine {
       masterDrive: Number(rng.range(0.06, 0.18).toFixed(2)),
     };
 
-    // 8. Loudness Safety Normalization
-    const energyAfter = this.calculatePerceivedLoudness();
-    const ratio = energyBefore / Math.max(0.05, energyAfter);
-    const compensation = clamp(Math.pow(ratio, 0.65), 0.80, 1.25);
-    if (Math.abs(compensation - 1) > 0.02) {
-      this.state.layers = this.state.layers.map(l => {
-        if (l.locked || l.frozen) return l;
-        return { ...l, volume: clamp(Number((l.volume * compensation).toFixed(2)), 0.08, 1) };
-      });
-    }
-
-    // 9. Smooth audio crossfade for active voices
+    // 8. Smooth audio crossfade for active voices
     if (this.running) {
       this.pendingEvolve = true;
       this.evolveTransition(this.audio.getTime() + 0.01, this.getPosition().beat);
@@ -1536,58 +1525,102 @@ export class JamEngine {
       this.arrangement.buildupBarsLeft = 4;
       this.arrangement.targetDropBar = currentBar + 4;
       this.state.layers = this.state.layers.map(l => {
-        if (l.role === 'drum') {
-          const isHatOrPerc = l.id === 'hihat' || l.id === 'perc';
-          return { ...l, muted: false, volume: Math.max(l.volume, 0.4), settings: { ...l.settings, density: clamp(l.settings.density + (isHatOrPerc ? 0.25 : 0.1), 0, 1) } };
-        }
-        return l;
+        if (l.role !== 'drum') return l;
+        const shouldUnmute = !l.locked && !l.frozen && this.arrangementMutedLayers.has(l.id);
+        if (shouldUnmute) this.arrangementMutedLayers.delete(l.id);
+        const isHatOrPerc = l.id === 'hihat' || l.id === 'perc';
+        const nextDensity = !l.locked && !l.frozen
+          ? clamp(l.settings.density + (isHatOrPerc ? 0.25 : 0.1), 0, 1)
+          : l.settings.density;
+        return {
+          ...l,
+          ...(shouldUnmute ? { muted: false } : {}),
+          settings: { ...l.settings, density: nextDensity },
+        };
       });
-      this.state.macros.movement = clamp(this.state.macros.movement + 0.15, 0, 1);
-      this.state.macros.warmth = clamp(this.state.macros.warmth + 0.1, 0, 1);
+      if (this.state.macroAutomationEnabled) {
+        this.state.macros.movement = clamp(this.state.macros.movement + 0.15, 0, 1);
+        this.state.macros.warmth = clamp(this.state.macros.warmth + 0.1, 0, 1);
+      }
       if (logChange) this.addChange('Arrangement: ⚡ Buildup gestartet (Drop in 4 Takten)', beat);
     } else if (target === 'breakdown') {
       this.arrangement.current = 'breakdown';
       this.arrangement.buildupBarsLeft = 0;
       this.state.layers = this.state.layers.map(l => {
-        if (l.role === 'drum') return { ...l, muted: true };
-        if (l.role === 'bass' && !l.locked && !l.frozen) return { ...l, volume: clamp(l.volume * 0.75, 0.25, 0.55) };
-        if (l.role === 'chords' || l.role === 'drone') return { ...l, muted: false, volume: Math.max(l.volume, 0.55) };
+        if (l.role === 'drum') {
+          if (!l.locked && !l.frozen && !l.muted) {
+            this.arrangementMutedLayers.add(l.id);
+            return { ...l, muted: true };
+          }
+          return l;
+        }
+        if ((l.role === 'chords' || l.role === 'drone') && !l.locked && !l.frozen && this.arrangementMutedLayers.has(l.id)) {
+          this.arrangementMutedLayers.delete(l.id);
+          return { ...l, muted: false };
+        }
         return l;
       });
-      this.state.macros.space = clamp(this.state.macros.space + 0.2, 0, 1);
+      if (this.state.macroAutomationEnabled) {
+        this.state.macros.space = clamp(this.state.macros.space + 0.2, 0, 1);
+      }
       if (logChange) this.addChange('Arrangement: 💥 Breakdown · Drums ausgeblendet, Pad & Melodie schweben', beat);
     } else if (target === 'chorus') {
       this.arrangement.current = 'chorus';
       this.arrangement.buildupBarsLeft = 0;
       this.state.layers = this.state.layers.map(l => {
         if (l.locked || l.frozen) return l;
-        if (l.role === 'drum') return { ...l, muted: false, volume: Math.max(l.volume, 0.5) };
-        if (l.role === 'chords') return { ...l, muted: false, volume: Math.max(l.volume, 0.6), settings: { ...l.settings, density: clamp(l.settings.density + 0.15, 0, 1) } };
-        if (l.role === 'melody') return { ...l, muted: false, volume: Math.max(l.volume, 0.45), settings: { ...l.settings, density: clamp(l.settings.density + 0.2, 0, 1) } };
-        return { ...l, muted: false };
+        const shouldUnmute = this.arrangementMutedLayers.has(l.id);
+        if (shouldUnmute) this.arrangementMutedLayers.delete(l.id);
+        if (l.role === 'chords') {
+          return {
+            ...l,
+            ...(shouldUnmute ? { muted: false } : {}),
+            settings: { ...l.settings, density: clamp(l.settings.density + 0.15, 0, 1) },
+          };
+        }
+        if (l.role === 'melody') {
+          return {
+            ...l,
+            ...(shouldUnmute ? { muted: false } : {}),
+            settings: { ...l.settings, density: clamp(l.settings.density + 0.2, 0, 1) },
+          };
+        }
+        return shouldUnmute ? { ...l, muted: false } : l;
       });
-      this.state.macros.warmth = clamp(this.state.macros.warmth + 0.15, 0, 1);
-      this.state.macros.density = clamp(this.state.macros.density + 0.18, 0, 1);
+      if (this.state.macroAutomationEnabled) {
+        this.state.macros.warmth = clamp(this.state.macros.warmth + 0.15, 0, 1);
+        this.state.macros.density = clamp(this.state.macros.density + 0.18, 0, 1);
+      }
       if (logChange) this.addChange('Arrangement: 🌟 Chorus / Peak · Volle Klangdichte', beat);
     } else if (target === 'silent') {
       this.arrangement.current = 'silent';
       this.arrangement.buildupBarsLeft = 0;
       this.state.layers = this.state.layers.map(l => {
-        if (l.role === 'drum') return { ...l, muted: true };
-        if (l.role === 'melody' && !l.locked && !l.frozen) return { ...l, volume: clamp(l.volume * 0.72, 0.24, 0.45) };
-        if (l.role === 'bass' && !l.locked && !l.frozen) return { ...l, volume: clamp(l.volume * 0.55, 0.18, 0.45) };
+        if (l.role === 'drum' && !l.locked && !l.frozen && !l.muted) {
+          this.arrangementMutedLayers.add(l.id);
+          return { ...l, muted: true };
+        }
         return l;
       });
-      this.state.macros.density = clamp(this.state.macros.density - 0.2, 0.1, 0.4);
-      this.state.macros.space = clamp(this.state.macros.space + 0.15, 0, 1);
+      if (this.state.macroAutomationEnabled) {
+        this.state.macros.density = clamp(this.state.macros.density - 0.2, 0.1, 0.4);
+        this.state.macros.space = clamp(this.state.macros.space + 0.15, 0, 1);
+      }
       if (logChange) this.addChange('Arrangement: 🤫 Stille · Intimer Ambient-Teil', beat);
     } else {
       this.arrangement.current = 'groove';
       this.arrangement.buildupBarsLeft = 0;
       this.state.layers = this.state.layers.map(l => {
-        if (l.role === 'drum') return { ...l, muted: false, volume: l.id === 'kick' ? Math.max(l.volume, 0.8) : Math.max(l.volume, 0.35) };
-        if (l.role === 'melody' && !l.locked && !l.frozen) return { ...l, muted: false, volume: clamp(l.volume, 0.26, 0.38), settings: { ...l.settings, density: clamp(l.settings.density, 0.22, 0.38) } };
-        return { ...l, muted: false };
+        const shouldUnmute = !l.locked && !l.frozen && this.arrangementMutedLayers.has(l.id);
+        if (shouldUnmute) this.arrangementMutedLayers.delete(l.id);
+        if (l.role === 'melody' && !l.locked && !l.frozen) {
+          return {
+            ...l,
+            ...(shouldUnmute ? { muted: false } : {}),
+            settings: { ...l.settings, density: clamp(l.settings.density, 0.22, 0.38) },
+          };
+        }
+        return shouldUnmute ? { ...l, muted: false } : l;
       });
       if (logChange) this.addChange('Arrangement: 🌊 Voller Beat (Drop In)', beat);
     }
@@ -1606,11 +1639,11 @@ export class JamEngine {
       const voice = layer.drumVoice || (layer.id as DrumVoice);
       const conf = preset.drumLayers[voice];
       if (!conf) return layer;
-      const { muted, volume, ...settingsPatch } = conf;
+      const { muted, volume: _ignoredVolume, ...settingsPatch } = conf;
+      if (muted !== undefined) this.arrangementMutedLayers.delete(layer.id);
       return {
         ...layer,
         ...(muted !== undefined ? { muted } : {}),
-        ...(volume !== undefined ? { volume } : {}),
         settings: { ...layer.settings, ...settingsPatch },
       };
     });
@@ -1652,6 +1685,16 @@ export class JamEngine {
     }
     this.addChange(next ? 'Arrangement-Sequencer: Aktiviert' : 'Arrangement-Sequencer: Deaktiviert');
     this.remember('sequencer:toggle');
+    this.notify();
+  }
+
+  setMacroAutomationEnabled(enabled: boolean): void {
+    this.state.macroAutomationEnabled = enabled;
+    const curFlow = this.state.flow ?? { enabled: false, bars: 16, depth: 0.5 };
+    this.state.flow = { ...curFlow, enabled };
+    this.addChange(enabled ? 'Makro-Automation: Aktiviert' : 'Makro-Automation: Aus (Werte bleiben fest)');
+    this.remember('macroAutomation:toggle');
+    this.applySound();
     this.notify();
   }
 
@@ -1730,7 +1773,7 @@ export class JamEngine {
     this.arrangement.lastSequencerBar = wasEnabled && this.running ? Math.floor(this.getPosition().beat / 4) : -1;
     const block = blocks[index];
     this.applyArrangement(block.section, false);
-    if (block.macroTargets) {
+    if (this.state.macroAutomationEnabled && block.macroTargets) {
       for (const [name, targetVal] of Object.entries(block.macroTargets) as [MacroName, number][]) {
         if (targetVal !== undefined) this.state.macros[name] = clamp(targetVal, 0, 1);
       }
@@ -2169,10 +2212,12 @@ export class JamEngine {
     const target = this.getArrangementEnergyProfile(energy);
     if (!target) return;
     this.arrangement.auto = false;
-    this.state.macros.space = target.space;
-    this.state.macros.warmth = 0.68;
-    this.state.macros.density = target.density;
-    this.state.macros.movement = target.movement;
+    if (this.state.macroAutomationEnabled) {
+      this.state.macros.space = target.space;
+      this.state.macros.warmth = 0.68;
+      this.state.macros.density = target.density;
+      this.state.macros.movement = target.movement;
+    }
     this.applyArrangement(target.section, false);
     this.addChange(`Arrangement: ${target.label} (manuell)`, this.getPosition().beat);
     this.notify();
@@ -2202,7 +2247,7 @@ export class JamEngine {
       this.arrangement.sequencerBarInBlock = 0;
       this.arrangement.lastSequencerBar = wasEnabled && this.running ? Math.floor(this.getPosition().beat / 4) : -1;
     }
-    if (!wasEnabled) {
+    if (!wasEnabled && this.state.macroAutomationEnabled) {
       this.state.macros.space = target.space;
       this.state.macros.warmth = 0.68;
       this.state.macros.density = target.density;
@@ -2715,7 +2760,7 @@ function normalizeLayer(raw: JamLayer, fallback: JamLayer): JamLayer {
 export function validateSession(raw: JamSession): JamSession {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Ungültige Session.');
   for (const key of ['name', 'id', 'sceneId'] as const) if (raw[key] !== undefined && (typeof raw[key] !== 'string' || raw[key].length > 120)) throw new Error('Ungültige Session-Beschriftung.');
-  for (const key of ['evolving', 'lowResource', 'deepMindEnabled', 'midiClockEnabled'] as const) if (raw[key] !== undefined && typeof raw[key] !== 'boolean') throw new Error('Ungültiger Session-Schalter.');
+  for (const key of ['evolving', 'lowResource', 'deepMindEnabled', 'midiClockEnabled', 'macroAutomationEnabled'] as const) if (raw[key] !== undefined && typeof raw[key] !== 'boolean') throw new Error('Ungültiger Session-Schalter.');
   if (raw.layers !== undefined && (!Array.isArray(raw.layers) || raw.layers.length > 32 || !raw.layers.every(l => l && typeof l === 'object' && typeof l.id === 'string' && (!l.settings || (typeof l.settings === 'object' && !Array.isArray(l.settings)))))) throw new Error('Ungültige Layer in Session.');
   if (raw.macros !== undefined && (!raw.macros || typeof raw.macros !== 'object' || Array.isArray(raw.macros))) throw new Error('Ungültige Jam-Regler.');
   if (raw.runtime !== undefined) {
@@ -2729,13 +2774,19 @@ export function validateSession(raw: JamSession): JamSession {
   const sceneId = typeof raw.sceneId === 'string' ? raw.sceneId : 'dorian-dawn';
   const base = createSession(sceneId, raw.seed); const macros = { ...base.macros };
   for (const name of Object.keys(macros) as MacroName[]) macros[name] = clamp(raw.macros?.[name] ?? macros[name], 0, 1);
+  const macroAutomationEnabled = raw.macroAutomationEnabled === true;
+  const sanitizedFlow = raw.flow !== undefined ? sanitizeFlow(raw.flow) : base.flow ? { ...base.flow } : undefined;
+  if (sanitizedFlow && raw.macroAutomationEnabled === undefined) {
+    sanitizedFlow.enabled = false;
+  }
   return { ...base, ...raw, version: 2, id: typeof raw.id === 'string' ? raw.id.slice(0, 100) : base.id,
     name: typeof raw.name === 'string' ? raw.name.slice(0, 120) : base.name, sceneId,
     style: raw.style === 'lofi' || raw.style === 'techno' ? raw.style : 'ambient', bpm: clamp(raw.bpm ?? base.bpm, 40, 180), swing: clamp(raw.swing ?? base.swing, 0, 0.75),
     root: Math.round(clamp(raw.root ?? base.root, 24, 84)), scale: typeof raw.scale === 'string' && Object.hasOwn(SCALE_INTERVALS, raw.scale) && raw.scale !== 'microtonal' ? raw.scale : 'dorian', seed: Number.isFinite(raw.seed) ? raw.seed >>> 0 : base.seed,
     evolving: typeof raw.evolving === 'boolean' ? raw.evolving : base.evolving, lowResource: !!raw.lowResource, deepMindEnabled: !!raw.deepMindEnabled,
+    macroAutomationEnabled,
     ...(raw.atmosphere !== undefined ? { atmosphere: sanitizeAtmosphere(raw.atmosphere) } : base.atmosphere ? { atmosphere: base.atmosphere } : {}),
-    ...(raw.flow !== undefined ? { flow: sanitizeFlow(raw.flow) } : base.flow ? { flow: base.flow } : {}),
+    ...(sanitizedFlow ? { flow: sanitizedFlow } : {}),
     ...(raw.pump !== undefined ? { pump: clamp(Number(raw.pump), 0, 1) } : base.pump !== undefined ? { pump: base.pump } : {}),
     ...(raw.ensemble !== undefined ? { ensemble: clamp(Number(raw.ensemble), 0, 1) } : base.ensemble !== undefined ? { ensemble: base.ensemble } : {}),
     ...(Array.isArray(raw.progressions) ? {

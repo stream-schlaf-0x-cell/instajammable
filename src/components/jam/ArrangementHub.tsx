@@ -4,6 +4,7 @@ import { JamEngine, SOUNDSCAPE_PRESETS, SEQUENCE_TEMPLATES } from '../../engine/
 import { RHYTHM_POOL, type RhythmPreset } from '../../engine/jam/rhythms';
 import type { ArrangementSection, JamPosition, JamSession, MacroName, SequenceBlock, Timbre, ChordPattern, ChordPace, ChordLoopMode, ChordTexture } from '../../types/jam';
 import { useUiEdition } from '../../contexts/UiEditionContext';
+import { MacroAutoToggle } from '../layouts/LayoutShared';
 import {
   getSoundscapeDisplay,
   getRhythmDisplay,
@@ -316,9 +317,13 @@ export function SequencerDeck({ session, position, onClose }: { session: JamSess
           <h2>{isMinimal ? 'Section Timeline & Macro Morphs.' : 'Der Ablauf: 4 Takte dies, 4 Takte jenes.'}</h2>
           <p className="helper">
             {isSequencerActive
-              ? (isMinimal
-                  ? 'Sequencer ON · Blocks advance automatically bar-by-bar.'
-                  : 'Sequencer läuft aktiv. Die Abschnitte wechseln automatisch und lassen die Makros organisch morphen.')
+              ? (session.macroAutomationEnabled
+                  ? (isMinimal
+                      ? 'Sequencer ON · Blocks advance automatically and morph macro targets bar-by-bar.'
+                      : 'Sequencer läuft aktiv. Die Abschnitte wechseln automatisch und lassen die Makros organisch morphen.')
+                  : (isMinimal
+                      ? 'Sequencer ON · Blocks switch sections while keeping your volumes and macros untouched. Enable Auto Macros to morph macro targets.'
+                      : 'Sequencer läuft aktiv · Blöcke wechseln die Abschnitte, lassen deine Lautstärken und Makros aber unverändert. Aktiviere „Auto-Makros“ für Makro-Morphing.'))
               : (isMinimal
                   ? 'Sequencer is OFF · Pick Manual Modes directly below without turning Sequencer back ON.'
                   : 'Sequencer ist AUS · Wähle unten direkt eine manuelle Energie-Stufe — der Sequencer bleibt dabei AUS.')}
@@ -326,6 +331,7 @@ export function SequencerDeck({ session, position, onClose }: { session: JamSess
         </div>
 
         <div className="sequencer-master-actions">
+          <MacroAutoToggle session={session} edition={edition} compact />
           <button
             type="button"
             role="switch"
@@ -549,6 +555,14 @@ export function SequencerDeck({ session, position, onClose }: { session: JamSess
                   <span>{isMinimal ? 'Block Macros' : 'Makros für diesen Block'}</span>
                   {isMacrosExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                 </button>
+
+                {!session.macroAutomationEnabled && (
+                  <p className="block-macro-off-hint">
+                    {isMinimal
+                      ? 'Note: Auto Macros is off — targets apply when enabled.'
+                      : 'Hinweis: „Auto-Makros“ ist aus — Zielwerte greifen erst bei aktivem Häkchen.'}
+                  </p>
+                )}
 
                 {isMacrosExpanded && (
                   <div className="block-macro-sliders">

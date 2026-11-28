@@ -21,7 +21,7 @@ import {
   getInstrumentPresetDisplay,
   getTimbreDisplayName,
 } from '../../engine/jam/minimalCatalog';
-import { ChordBarStepMeter, ChordLoopControls, SCALES_LIST, TrackRhythmControls, TrackMidiControls, TrackOctaveControls, isMidiOnlyMode, getMacroLabelInfo } from './LayoutShared';
+import { ChordBarStepMeter, ChordLoopControls, MacroAutoToggle, SCALES_LIST, TrackRhythmControls, TrackMidiControls, TrackOctaveControls, isMidiOnlyMode, getMacroLabelInfo } from './LayoutShared';
 import type {
   AtmosphereKind,
   ChaosMode,
@@ -355,7 +355,10 @@ export function PatchbayLayout({ session, position, edition, rollNotes }: Patchb
                 <span className="eyebrow">{isMin ? 'MACRO MODULATORS' : 'MAKRO-MODULATOREN'}</span>
                 <strong>{isMin ? 'Global Shapers' : 'Klang-Makros'}</strong>
               </div>
-              <span className="patch-jack-out" title="Signal Out" />
+              <div className="patch-node-head-right">
+                <MacroAutoToggle session={session} edition={edition} compact />
+                <span className="patch-jack-out" title="Signal Out" />
+              </div>
             </div>
 
             <div className="patch-macro-list">

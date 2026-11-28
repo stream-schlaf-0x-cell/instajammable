@@ -594,6 +594,40 @@ export function HarmonyHeroCard({
   );
 }
 
+export function MacroAutoToggle({
+  session,
+  edition,
+  compact = false,
+}: {
+  session: JamSession;
+  edition: UiEdition;
+  compact?: boolean;
+}) {
+  const enabled = Boolean(session.macroAutomationEnabled);
+  const min = edition === 'minimal';
+  const label = min
+    ? (compact ? 'Auto Macros' : 'Auto-move macros')
+    : (compact ? 'Auto-Makros' : 'Makros automatisch bewegen');
+  const tooltip = min
+    ? 'When enabled, arrangement and flow automatically modulate Movement, Density, Warmth, and Space. Off by default.'
+    : 'Wenn aktiv, verändern Arrangement und Flow laufend Bewegung, Dichte, Wärme und Raum. Standard: Aus.';
+
+  return (
+    <label
+      className={`macro-auto-toggle ${compact ? 'is-compact' : ''} ${enabled ? 'is-active' : ''}`}
+      title={tooltip}
+      onClick={e => e.stopPropagation()}
+    >
+      <input
+        type="checkbox"
+        checked={enabled}
+        onChange={e => engine.setMacroAutomationEnabled(e.target.checked)}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+
 export function MacroDeckCard({
   session,
   edition,
@@ -612,6 +646,7 @@ export function MacroDeckCard({
           <span className="plugin-eyebrow">{midiMode ? 'MIDI EXPRESSION' : (min ? 'EXPRESSION' : 'AUSDRUCK')}</span>
           <h3 className="plugin-card-title">{midiMode ? (min ? 'MIDI Controls' : 'MIDI-Makros (Ableton)') : (min ? 'Core Macros' : 'Kern-Makros')}</h3>
         </div>
+        <MacroAutoToggle session={session} edition={edition} compact />
       </header>
       <div className="macro-deck-grid">
         {macroIds.map(id => {

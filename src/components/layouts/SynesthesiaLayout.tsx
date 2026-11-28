@@ -15,7 +15,7 @@ import {
   getTimbreDisplayName,
 } from '../../engine/jam/minimalCatalog';
 import { noteName } from '../jam/PianoRoll';
-import { ChordBarStepMeter, ChordLoopControls, SCALES_LIST, useSmoothBeat, TrackRhythmControls, TrackMidiControls, TrackOctaveControls, isMidiOnlyMode, getMacroLabelInfo } from './LayoutShared';
+import { ChordBarStepMeter, ChordLoopControls, MacroAutoToggle, SCALES_LIST, useSmoothBeat, TrackRhythmControls, TrackMidiControls, TrackOctaveControls, isMidiOnlyMode, getMacroLabelInfo } from './LayoutShared';
 import type { ClipNote, JamPosition, JamSession, MacroName } from '../../types/jam';
 import type { UiEdition } from '../../types/ui';
 
@@ -212,8 +212,11 @@ export function SynesthesiaLayout({
                 : 'Harmonie-Aurora, Sternenbild-Melodien & Dual XY-Steuerung'}
             </strong>
           </div>
-          <div className="syn-stage-legend">
-            <span>{isMin ? 'Click any star to play its note' : 'Stern anklicken zum Vorhören'}</span>
+          <div className="syn-stage-actions">
+            <MacroAutoToggle session={session} edition={edition} compact />
+            <div className="syn-stage-legend">
+              <span>{isMin ? 'Click any star to play its note' : 'Stern anklicken zum Vorhören'}</span>
+            </div>
           </div>
         </div>
 

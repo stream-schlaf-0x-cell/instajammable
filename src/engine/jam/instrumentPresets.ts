@@ -1623,7 +1623,8 @@ export function detectActiveInstrumentPreset(layer: JamLayer): InstrumentPreset 
 export function applyInstrumentPreset(
   session: JamSession,
   layerId: string,
-  presetId: string
+  presetId: string,
+  preserveVolume = true
 ): JamSession {
   const preset = getInstrumentPresetById(presetId);
   if (!preset) return session;
@@ -1644,7 +1645,7 @@ export function applyInstrumentPreset(
 
     return {
       ...layer,
-      volume: preset.volume !== undefined ? preset.volume : layer.volume,
+      volume: preserveVolume ? layer.volume : (preset.volume !== undefined ? preset.volume : layer.volume),
       settings: mergedSettings
     };
   });

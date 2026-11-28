@@ -6,20 +6,36 @@ import { RHYTHM_POOL, findRhythmPreset } from '../engine/jam/rhythms';
 
 test('Arrangement actions update layer states, volumes and macros live', () => {
   const engine = new JamEngine(createSession('moss-pulse'));
+  assert.equal(engine.getState().macroAutomationEnabled, false);
 
-  // 1. Chorus: lifts macros and un-mutes/boosts energy
+  // Set user-configured mixer faders and manually mute snare
+  engine.updateLayer('kick', { volume: 0.33 });
+  engine.updateLayer('bass', { volume: 0.77 });
+  engine.updateLayer('melody', { volume: 0.68 });
+  engine.updateLayer('chords', { volume: 0.29 });
+  engine.updateLayer('snare', { muted: true });
+
+  const expectedVolumes = { kick: 0.33, bass: 0.77, melody: 0.68, chords: 0.29 };
+  const initialMacros = { ...engine.getState().macros };
+
+  const assertVolumesAndMacrosUnchanged = (label: string) => {
+    const s = engine.getState();
+    for (const [id, vol] of Object.entries(expectedVolumes)) {
+      assert.equal(s.layers.find(l => l.id === id)!.volume, vol, `${id} volume preserved during ${label}`);
+    }
+    assert.deepEqual(s.macros, initialMacros, `macros unchanged during ${label} when macroAutomationEnabled is false`);
+    assert.equal(s.layers.find(l => l.id === 'snare')!.muted, true, `manually muted snare stays muted during ${label}`);
+  };
+
+  // 1. Chorus: preserves user volumes, macros, and manual mutes by default
   engine.applyArrangement('chorus');
   let session = engine.getState();
   let pos = engine.getPosition();
   assert.equal(pos.arrangementSection, 'chorus');
-  assert.ok(session.macros.warmth >= 0.5, 'chorus warms the synth');
-  assert.ok(session.macros.density >= 0.5, 'chorus increases macro density');
-  const kick = session.layers.find(l => l.id === 'kick')!;
-  assert.equal(kick.muted, false, 'drums are un-muted in chorus');
-  assert.ok(kick.volume >= 0.5, 'kick volume is boosted in chorus');
+  assert.equal(session.layers.find(l => l.id === 'kick')!.muted, false);
+  assertVolumesAndMacrosUnchanged('chorus');
 
-  // 2. Breakdown: mutes drums, lifts space so pads float
-  const spaceBefore = session.macros.space;
+  // 2. Breakdown: mutes active drums, keeps manually muted snare muted, preserves volumes & macros
   engine.applyArrangement('breakdown');
   session = engine.getState();
   pos = engine.getPosition();
@@ -27,11 +43,10 @@ test('Arrangement actions update layer states, volumes and macros live', () => {
   for (const layer of session.layers.filter(l => l.role === 'drum')) {
     assert.equal(layer.muted, true, `${layer.id} is muted in breakdown`);
   }
-  const chordLayer = session.layers.find(l => l.role === 'chords')!;
-  assert.equal(chordLayer.muted, false, 'chords stay sounding in breakdown');
-  assert.ok(session.macros.space >= spaceBefore, 'reverb/space opens up during breakdown');
+  assert.equal(session.layers.find(l => l.role === 'chords')!.muted, false, 'chords stay sounding in breakdown');
+  assertVolumesAndMacrosUnchanged('breakdown');
 
-  // 3. Silent: intimate ambient part
+  // 3. Silent: intimate ambient part, drums muted, volumes & macros preserved
   engine.applyArrangement('silent');
   session = engine.getState();
   pos = engine.getPosition();
@@ -39,37 +54,72 @@ test('Arrangement actions update layer states, volumes and macros live', () => {
   for (const layer of session.layers.filter(l => l.role === 'drum')) {
     assert.equal(layer.muted, true, `${layer.id} is muted in silent part`);
   }
-  assert.ok(session.macros.density <= 0.45, 'density is kept low in silent part');
+  assertVolumesAndMacrosUnchanged('silent');
 
-  // 4. Buildup: sets 4-bar countdown and activates tension
+  // 4. Buildup: sets 4-bar countdown, unmutes breakdown-muted drums, keeps manually muted snare muted
   engine.applyArrangement('buildup');
   session = engine.getState();
   pos = engine.getPosition();
   assert.equal(pos.arrangementSection, 'buildup');
   assert.equal(pos.buildupCountdown, 4, 'buildup initiates 4-bar countdown');
   const hihat = session.layers.find(l => l.id === 'hihat')!;
-  assert.equal(hihat.muted, false, 'hihat is active during buildup');
+  assert.equal(hihat.muted, false, 'breakdown-muted hihat returns during buildup');
   assert.ok(hihat.settings.density >= 0.7, 'hihat density is high for roll');
+  assertVolumesAndMacrosUnchanged('buildup');
 
-  // 5. Drop In (Groove): releases tension, restores full beat
+  // 5. Drop In (Groove): restores breakdown-muted drums while preserving manual mute and volumes
   engine.applyArrangement('groove');
   session = engine.getState();
   pos = engine.getPosition();
   assert.equal(pos.arrangementSection, 'groove');
   assert.equal(pos.buildupCountdown, undefined);
-  for (const layer of session.layers) {
-    assert.equal(layer.muted, false, `${layer.id} is active in full groove`);
-  }
-  assert.ok(session.layers.find(l => l.id === 'kick')!.volume >= 0.8, 'kick has full volume on drop in');
+  assert.equal(session.layers.find(l => l.id === 'kick')!.muted, false, 'breakdown-muted kick cleanly returns on groove');
+  assert.equal(session.layers.find(l => l.id === 'hihat')!.muted, false, 'breakdown-muted hihat cleanly returns on groove');
+  assert.equal(session.layers.find(l => l.id === 'perc')!.muted, false, 'breakdown-muted perc cleanly returns on groove');
+  assertVolumesAndMacrosUnchanged('groove');
 
-  // 6. Spontaneous decision works reliably
+  // 6. Spontaneous decision works reliably and preserves volumes & macros
   engine.applyArrangement('spontaneous');
   pos = engine.getPosition();
   assert.ok(['chorus', 'breakdown', 'buildup', 'groove', 'silent'].includes(pos.arrangementSection!));
+  assertVolumesAndMacrosUnchanged('spontaneous');
 
   // 7. Undo restores prior arrangement state
   engine.undo();
   assert.equal(engine.getPosition().arrangementSection, 'groove');
+});
+
+test('Macro Automation opt-in allows arrangement and sequencer macro updates while preserving layer volumes', () => {
+  const engine = new JamEngine(createSession('moss-pulse'));
+  engine.updateLayer('kick', { volume: 0.33 });
+  engine.updateLayer('bass', { volume: 0.77 });
+  engine.updateLayer('melody', { volume: 0.68 });
+  engine.updateLayer('chords', { volume: 0.29 });
+
+  engine.setMacroAutomationEnabled(true);
+  assert.equal(engine.getState().macroAutomationEnabled, true);
+  assert.equal(engine.getState().flow?.enabled, true);
+
+  const spaceBefore = engine.getState().macros.space;
+  engine.applyArrangement('breakdown');
+  let session = engine.getState();
+  assert.ok(session.macros.space > spaceBefore, 'breakdown opens space macro when macroAutomationEnabled is true');
+  assert.equal(session.layers.find(l => l.id === 'kick')!.volume, 0.33);
+  assert.equal(session.layers.find(l => l.id === 'bass')!.volume, 0.77);
+
+  engine.applyArrangement('chorus');
+  session = engine.getState();
+  assert.ok(session.macros.warmth >= 0.5, 'chorus warms synth when macroAutomationEnabled is true');
+  assert.ok(session.macros.density >= 0.5, 'chorus increases density when macroAutomationEnabled is true');
+  assert.equal(session.layers.find(l => l.id === 'melody')!.volume, 0.68);
+  assert.equal(session.layers.find(l => l.id === 'chords')!.volume, 0.29);
+
+  engine.applySequenceTemplate('four-bars-flow');
+  engine.jumpToSequenceBlock(1);
+  session = engine.getState();
+  assert.ok(session.macros.space >= 0.8, 'jumpToSequenceBlock updates macros when macroAutomationEnabled is true');
+  assert.equal(session.layers.find(l => l.id === 'kick')!.volume, 0.33);
+  assert.equal(session.layers.find(l => l.id === 'chords')!.volume, 0.29);
 });
 
 test('Rhythm pool presets update drum algorithms, density and swing live', () => {
@@ -189,8 +239,9 @@ test('Soundscapes match chords, hall reverb, and background atmosphere', () => {
 
 test('Arrangement Sequencer executes "4 Takte dies, 4 Takte jenes" and glides arrangable macros', () => {
   const engine = new JamEngine(createSession('moss-pulse'));
-  // Default is active per design requirements
+  // Default is sequencer active, macroAutomationEnabled false
   assert.equal(engine.getPosition().sequencer?.enabled, true);
+  assert.equal(engine.getState().macroAutomationEnabled, false);
 
   // 1. Toggle off and back on
   engine.toggleSequencer(false);
@@ -209,13 +260,19 @@ test('Arrangement Sequencer executes "4 Takte dies, 4 Takte jenes" and glides ar
   assert.equal(seqState.blocks[1].section, 'breakdown');
   assert.equal(seqState.blocks[1].bars, 4);
 
-  // 3. Jump to breakdown block and verify target macros
+  // 3. Jump to breakdown block with macroAutomationEnabled OFF: preserves macros
+  const macrosBeforeJump = { ...engine.getState().macros };
   engine.jumpToSequenceBlock(1);
   pos = engine.getPosition();
   assert.equal(pos.sequencer?.activeBlockIndex, 1);
   assert.equal(pos.arrangementSection, 'breakdown');
+  assert.deepEqual(engine.getState().macros, macrosBeforeJump, 'macros remain untouched when macroAutomationEnabled is false');
+
+  // Enable macroAutomationEnabled and jump again: target macros apply
+  engine.setMacroAutomationEnabled(true);
+  engine.jumpToSequenceBlock(1);
   let session = engine.getState();
-  assert.ok(session.macros.space >= 0.8, 'breakdown block target space is high for floating strings');
+  assert.ok(session.macros.space >= 0.8, 'breakdown block target space is high when macroAutomationEnabled is true');
 
   // 4. Update block and add new block
   const block0Id = seqState.blocks[0].id;
@@ -225,13 +282,15 @@ test('Arrangement Sequencer executes "4 Takte dies, 4 Takte jenes" and glides ar
   engine.addSequenceBlock('chorus', 8);
   assert.equal(engine.getSequencerState().blocks.length, 5);
 
-  // 5. Verify roundtrip persistence
+  // 5. Verify roundtrip persistence (including macroAutomationEnabled)
   const saved = engine.saveSession();
   assert.ok(saved.sequence && saved.sequence.length === 5);
   assert.equal(saved.sequencerEnabled, true);
+  assert.equal(saved.macroAutomationEnabled, true);
 
   const engine2 = new JamEngine(saved);
   assert.equal(engine2.getSequencerState().blocks.length, 5);
   assert.equal(engine2.getSequencerState().enabled, true);
+  assert.equal(engine2.getState().macroAutomationEnabled, true);
 });
 

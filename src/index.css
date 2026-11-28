@@ -7682,3 +7682,129 @@
   color: #111317;
   font-weight: 700;
 }
+
+/* ==========================================================================
+   MACRO AUTOMATION OPT-IN TOGGLE & CONSOLE TOOLBAR
+   ========================================================================== */
+
+.macro-strip-wrap {
+  margin-top: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.macro-strip-wrap .macro-strip {
+  margin-top: 6px;
+  border-bottom: 0;
+}
+
+.macro-strip-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0 24px;
+}
+
+.density-compact .macro-strip-wrap {
+  margin-top: 12px;
+}
+
+.density-compact .macro-strip-wrap .macro-strip {
+  margin-top: 4px !important;
+}
+
+.density-compact .macro-strip-toolbar {
+  padding: 0 16px;
+}
+
+@media (max-width: 860px) {
+  .macro-strip-toolbar {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+.macro-auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 44px;
+  padding: 0 10px;
+  margin: -6px 0;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.macro-auto-toggle:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--amber) 55%, var(--line));
+}
+
+.macro-auto-toggle.is-compact {
+  padding: 0 9px;
+  font-size: 11.5px;
+  margin: -8px 0;
+}
+
+.macro-auto-toggle.is-active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--amber) 65%, var(--line));
+  background: color-mix(in srgb, var(--amber) 12%, var(--surface));
+}
+
+.macro-auto-toggle input[type="checkbox"] {
+  accent-color: var(--amber);
+  inline-size: 1.1em;
+  block-size: auto;
+  aspect-ratio: 1;
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.macro-auto-toggle input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.macro-auto-toggle:has(input[type="checkbox"]:focus-visible) {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.sequencer-master-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.patch-node-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.syn-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.block-macro-off-hint {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}

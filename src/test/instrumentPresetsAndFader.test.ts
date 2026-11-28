@@ -203,3 +203,24 @@ test('Multi-Oscillator Synthesis: every tonal preset has a complete bespoke audi
     }
   }
 });
+
+test('Instrument and Rhythm Presets preserve user-set layer.volume', () => {
+  const engine = new JamEngine(createSession('moss-pulse'));
+  engine.updateLayer('bass', { volume: 0.37 });
+  engine.updateLayer('chords', { volume: 0.41 });
+  engine.updateLayer('kick', { volume: 0.29 });
+  engine.updateLayer('snare', { volume: 0.53 });
+
+  engine.applyInstrumentPreset('bass', 'bass-deep-sub-808');
+  assert.equal(engine.getState().layers.find(l => l.id === 'bass')!.volume, 0.37);
+
+  engine.cycleInstrumentPreset('chords', 1);
+  assert.equal(engine.getState().layers.find(l => l.id === 'chords')!.volume, 0.41);
+
+  engine.randomizeInstrumentPreset('chords');
+  assert.equal(engine.getState().layers.find(l => l.id === 'chords')!.volume, 0.41);
+
+  engine.applyRhythmPreset('aes-dana-dub');
+  assert.equal(engine.getState().layers.find(l => l.id === 'kick')!.volume, 0.29);
+  assert.equal(engine.getState().layers.find(l => l.id === 'snare')!.volume, 0.53);
+});

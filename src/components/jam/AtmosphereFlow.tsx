@@ -110,7 +110,11 @@ export function AtmosphereFlow({ session }: { session: JamSession }) {
         <h2>{isMinimal ? 'Autonomous Transitions' : 'Sanfte Übergänge von allein.'}</h2>
       </header>
       <label className="atmo-check">
-        <input type="checkbox" checked={flow.enabled} onChange={e => setFlow({ enabled: e.target.checked })} />
+        <input
+          type="checkbox"
+          checked={Boolean(flow.enabled)}
+          onChange={e => engine.setMacroAutomationEnabled(e.target.checked)}
+        />
         {isMinimal ? 'Flow active' : 'Fluss aktiv'}
       </label>
       <label className="atmo-select">

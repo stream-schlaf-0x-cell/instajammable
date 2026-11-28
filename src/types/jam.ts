@@ -196,6 +196,7 @@ export interface JamSession {
   arrangement?: ArrangementSection;
   sequence?: SequenceBlock[];
   sequencerEnabled?: boolean;
+  macroAutomationEnabled?: boolean;
   customMacros?: CustomMacro[];
   customMacrosEnabled?: boolean;
   chaosEnabled?: boolean;

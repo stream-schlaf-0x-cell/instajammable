@@ -25,7 +25,7 @@ import { GrooveboxLayout } from './components/layouts/GrooveboxLayout';
 import { OrbitLayout } from './components/layouts/OrbitLayout';
 import { PatchbayLayout } from './components/layouts/PatchbayLayout';
 import { SynesthesiaLayout } from './components/layouts/SynesthesiaLayout';
-import { getMacroLabelInfo, isMidiOnlyMode } from './components/layouts/LayoutShared';
+import { MacroAutoToggle, getMacroLabelInfo, isMidiOnlyMode } from './components/layouts/LayoutShared';
 import {
   MINIMAL_MACROS,
   getSceneDisplay,
@@ -345,7 +345,12 @@ export default function App() {
           )}
 
           {/* Core & Custom Macros Ribbon */}
-          <section className="macro-strip" aria-label={uiEdition === 'minimal' ? 'Sound Macros' : 'Musikalische Makros'}>
+          <div className="macro-strip-wrap">
+            <div className="macro-strip-toolbar">
+              <span className="eyebrow">{isMinimal ? 'SOUND MACROS' : 'KLANG-MAKROS'}</span>
+              <MacroAutoToggle session={session} edition={uiEdition} />
+            </div>
+            <section className="macro-strip" aria-label={uiEdition === 'minimal' ? 'Sound Macros' : 'Musikalische Makros'}>
             {pinned.length ? pinned.map(m => {
               const midiMode = isMidiOnlyMode(session);
               const label = (midiMode && (m.id === 'warmth' || m.id === 'space'))
@@ -387,7 +392,8 @@ export default function App() {
               </label>
               );
             })}
-          </section>
+            </section>
+          </div>
 
           {/* Central 8-Channel Studio Mixing Desk */}
           <section className="central-mixer-stage" aria-label={isMinimal ? '8-Channel Studio Mixer' : '8-Kanal Studio-Mischpult'}>

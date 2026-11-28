@@ -18,7 +18,7 @@ import {
   getTimbreDisplayName,
 } from '../../engine/jam/minimalCatalog';
 import { noteName } from '../jam/PianoRoll';
-import { ChordBarStepMeter, ChordLoopControls, SCALES_LIST, useSmoothBeat, TrackRhythmControls, TrackMidiControls, TrackOctaveControls, isMidiOnlyMode, getMacroLabelInfo } from './LayoutShared';
+import { ChordBarStepMeter, ChordLoopControls, MacroAutoToggle, SCALES_LIST, useSmoothBeat, TrackRhythmControls, TrackMidiControls, TrackOctaveControls, isMidiOnlyMode, getMacroLabelInfo } from './LayoutShared';
 import type { ArrangementSection, ClipNote, JamLayer, JamPosition, JamSession, MacroName } from '../../types/jam';
 import type { UiEdition } from '../../types/ui';
 
@@ -167,6 +167,7 @@ export function OrbitLayout({
             </strong>
           </div>
           <div className="orbit-stage-pills">
+            <MacroAutoToggle session={session} edition={edition} compact />
             <span className="orbit-meta-badge">
               {isMin ? 'Voices' : 'Stimmen'}: <b>{position.voices}</b>
             </span>

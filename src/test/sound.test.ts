@@ -146,7 +146,7 @@ test('Flow drifts macros gently, adds to the user value instead of overwriting i
 });
 
 test('Flow strip-back softens drums on copies and drops snare and percussion first', () => {
-  const state = createSession('deep-dub', 3); state.outputMode = 'midi'; state.swing = 0; const engine = new JamEngine(state); const e = engine as any; let now = 0;
+  const state = createSession('deep-dub', 3); state.outputMode = 'midi'; state.swing = 0; state.flow = { ...(state.flow ?? { bars: 16, depth: 0.6 }), enabled: true }; const engine = new JamEngine(state); const e = engine as any; let now = 0;
   e.audio = { getTime: () => now, ctx: { currentTime: now }, setVolume() {} }; e.running = true; e.flow.drums = 0.3; e.flow.drumsTarget = 0.3;
   for (let step = 0; step < 32; step++) { now = step * 0.13; e.processStep({ step, subStep: step % 16, bar: Math.floor(step / 16), beat: 0, time: now + 0.01, perfTime: now * 1000, bpm: state.bpm, swing: 0, swingOffset: 0 }); }
   const played = e.events as Array<{ layerId: string; velocity: number }>;
