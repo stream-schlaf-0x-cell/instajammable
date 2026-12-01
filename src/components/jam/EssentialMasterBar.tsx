@@ -42,7 +42,7 @@ import {
   type UiEdition,
 } from '../../types/ui';
 import { getSceneDisplay, getSequenceBlockLabel } from '../../engine/jam/minimalCatalog';
-import { getChordPatternOptions, MIDI_FEEL_OPTIONS, VOICING_FAMILY_OPTIONS } from '../layouts/LayoutShared';
+import { getChordPatternOptions, MIDI_FEEL_OPTIONS, StudioIntelligenceControls, VOICING_FAMILY_OPTIONS } from '../layouts/LayoutShared';
 
 const SCALES: [MusicalScale, string][] = [
   ['dorian', 'Dorian'],
@@ -693,39 +693,58 @@ export function EssentialMasterBar({
               <span>{midiTestFeedback || (uiEdition === 'minimal' ? 'Test Ch 1–8 + 10' : 'Test MIDI')}</span>
             </button>
           </div>
+
+          <StudioIntelligenceControls session={session} edition={uiEdition} variant="bar" hideMixClarity />
         </div>
       ) : (
-        <div className="master-volume-strip" aria-label={uiEdition === 'minimal' ? 'Master Volume' : 'Master Lautstärke'}>
-          <div className="master-volume-label">
-            <Volume2 size={15} />
-            <span>{uiEdition === 'minimal' ? 'Volume' : 'Lautstärke'}</span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={session.volume}
-            aria-label={uiEdition === 'minimal' ? 'Master Volume' : 'Master Lautstärke'}
-            title={uiEdition === 'minimal' ? 'Master volume (double-click/tap = 90% reset)' : 'Master-Lautstärke (Doppelklick/Doppeltap = 90 % Reset)'}
-            className="master-volume-slider"
-            onChange={e => engine.updateSession({ volume: Number(e.target.value) })}
-            onDoubleClick={resetMasterVolume}
-            onTouchEnd={() => {
-              const now = Date.now();
-              if (now - lastTapRef.current < 320) resetMasterVolume();
-              lastTapRef.current = now;
+        <div
+          className="master-volume-strip"
+          aria-label={uiEdition === 'minimal' ? 'Master Volume & Studio Controls' : 'Master Lautstärke & Studio-Steuerung'}
+          style={{ flexWrap: 'wrap', rowGap: '6px', paddingTop: '5px', paddingBottom: '5px' }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              flex: '1.15 1 250px',
+              minWidth: 0,
             }}
-          />
-          <div className="master-volume-readout">
-            <span className="master-volume-pct">{Math.round(session.volume * 100)}%</span>
-            <span className="master-volume-db">{masterDbLabel}</span>
-            <span
-              className={`master-peak-led ${peakLedClass}`}
-              title={uiEdition === 'minimal' ? `Output Peak: ${peakDb <= -90 ? '-∞' : peakDb.toFixed(1)} dBFS` : `Ausgangs-Peak: ${peakDb <= -90 ? '-∞' : peakDb.toFixed(1)} dBFS`}
-              aria-label={`Peak LED ${peakLedClass}`}
+          >
+            <div className="master-volume-label">
+              <Volume2 size={15} />
+              <span>{uiEdition === 'minimal' ? 'Volume' : 'Lautstärke'}</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={session.volume}
+              aria-label={uiEdition === 'minimal' ? 'Master Volume' : 'Master Lautstärke'}
+              title={uiEdition === 'minimal' ? 'Master volume (double-click/tap = 90% reset)' : 'Master-Lautstärke (Doppelklick/Doppeltap = 90 % Reset)'}
+              className="master-volume-slider"
+              style={{ height: '32px' }}
+              onChange={e => engine.updateSession({ volume: Number(e.target.value) })}
+              onDoubleClick={resetMasterVolume}
+              onTouchEnd={() => {
+                const now = Date.now();
+                if (now - lastTapRef.current < 320) resetMasterVolume();
+                lastTapRef.current = now;
+              }}
             />
+            <div className="master-volume-readout">
+              <span className="master-volume-pct">{Math.round(session.volume * 100)}%</span>
+              <span className="master-volume-db">{masterDbLabel}</span>
+              <span
+                className={`master-peak-led ${peakLedClass}`}
+                title={uiEdition === 'minimal' ? `Output Peak: ${peakDb <= -90 ? '-∞' : peakDb.toFixed(1)} dBFS` : `Ausgangs-Peak: ${peakDb <= -90 ? '-∞' : peakDb.toFixed(1)} dBFS`}
+                aria-label={`Peak LED ${peakLedClass}`}
+              />
+            </div>
           </div>
+
+          <StudioIntelligenceControls session={session} edition={uiEdition} variant="bar" />
         </div>
       )}
 

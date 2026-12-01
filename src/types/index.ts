@@ -68,9 +68,13 @@ export interface DrumVoiceParams {
   midiNote: number;        // default MIDI note
 }
 
+export const SYNTH_VOICE_ENGINES = ['auto', 'feltKeys', 'fmTine', 'analogEnsemble', 'bowedFormant', 'pluckedMallet', 'pureSubMono'] as const;
+export type SynthVoiceEngine = typeof SYNTH_VOICE_ENGINES[number];
+
 export interface AmbientSynthParams {
   rootNote: number;        // MIDI note number (e.g. 36 = C2, 48 = C3)
   scale: MusicalScale;
+  voiceEngine?: SynthVoiceEngine;
   osc1Wave: OscillatorType;
   osc2Wave: OscillatorType;
   osc3Wave: OscillatorType;

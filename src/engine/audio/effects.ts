@@ -19,9 +19,161 @@ const FLAT_Q = -3.01;
 const REVERB_BANK_LEFT = [0.0297, 0.0371, 0.0411, 0.0437, 0.0503, 0.0571];
 const REVERB_BANK_RIGHT = [0.0313, 0.0389, 0.0433, 0.0461, 0.0527, 0.0599];
 
+const VELVET_IR_SECONDS = 3.4;
+const EARLY_REFL_LEFT_MS = [11.3, 17.9, 24.7, 33.1, 43.9, 55.7, 67.3, 79.7, 91.1];
+const EARLY_REFL_RIGHT_MS = [13.1, 19.7, 27.3, 36.7, 46.3, 58.9, 71.9, 83.3, 94.7];
+
+interface VelvetIrPcm {
+  left: Float32Array;
+  right: Float32Array;
+}
+
+const VELVET_IR_PCM_CACHE = new Map<number, VelvetIrPcm>();
+const VELVET_IR_BUFFER_CACHE = new WeakMap<AudioContext, AudioBuffer>();
+
+function createXorshift32(seed: number): () => number {
+  let state = seed >>> 0;
+  if (state === 0) state = 0x9e3779b9;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Generates a deterministic, stereo velvet-noise diffused studio hall impulse response (0 KB external assets).
+ * Cached per sampleRate so repeated contexts / Panic resets allocate zero redundant synthesis time.
+ */
+export function generateVelvetHallPCM(sampleRate: number): VelvetIrPcm {
+  const sr = Number.isFinite(sampleRate) && sampleRate >= 4000 ? Math.round(sampleRate) : 44100;
+  const cached = VELVET_IR_PCM_CACHE.get(sr);
+  if (cached) return cached;
+
+  const length = Math.max(256, Math.round(sr * VELVET_IR_SECONDS));
+  const left = new Float32Array(length);
+  const right = new Float32Array(length);
+  const gridSize = Math.max(4, Math.round(sr / 2600));
+  const earlyGrid = Math.max(4, Math.round(sr / 1800));
+  const earlyLen = Math.min(length, Math.round(sr * 0.65));
+  const fadeInSamples = Math.max(8, Math.min(Math.round(sr * 0.002), Math.floor(length * 0.05)));
+  const fadeOutSamples = Math.max(32, Math.min(Math.round(sr * 0.22), Math.floor(length * 0.25)));
+  const hpFc = Math.min(135, sr * 0.08);
+  const hpAlpha = Math.exp((-2 * Math.PI * hpFc) / sr);
+  const nyquistSafe = sr * 0.42;
+
+  const populateChannel = (buf: Float32Array, seed: number, earlyMs: readonly number[]) => {
+    const rand = createXorshift32(seed);
+
+    // 1) Smooth studio early reflections (diffused 3-sample micro-clusters for warm room geometry)
+    for (let k = 0; k < earlyMs.length; k++) {
+      const tMs = earlyMs[k];
+      const idx = Math.round((tMs / 1000) * sr);
+      if (idx >= 1 && idx < length - 1) {
+        const amp = (k % 2 === 0 ? 1 : -1) * 0.28 * Math.exp(-tMs / 130);
+        buf[idx - 1] += amp * 0.25;
+        buf[idx] += amp;
+        buf[idx + 1] += amp * 0.25;
+      }
+    }
+
+    // 2) Dense sparse-impulse velvet-noise field (~2600 impulses/sec) with smooth onset bloom
+    for (let base = 0; base < length; base += gridSize) {
+      const span = Math.min(gridSize, length - base);
+      const pos = base + Math.floor(rand() * span);
+      const t = pos / sr;
+      const attackEnv = t < 0.026 ? 0.5 - 0.5 * Math.cos((Math.PI * t) / 0.026) : 1.0;
+      const decayEnv = 0.55 * Math.exp(-t / 0.34) + 0.45 * Math.exp(-t / 0.62);
+      const sign = rand() < 0.5 ? -1 : 1;
+      buf[pos] += sign * attackEnv * decayEnv;
+    }
+
+    // 3) Secondary early density fill (0..0.65s) for silky, grain-free bloom
+    for (let base = 0; base < earlyLen; base += earlyGrid) {
+      const span = Math.min(earlyGrid, earlyLen - base);
+      const pos = base + Math.floor(rand() * span);
+      const t = pos / sr;
+      const attackEnv = t < 0.032 ? 0.5 - 0.5 * Math.cos((Math.PI * t) / 0.032) : 1.0;
+      const decayEnv = 0.45 * Math.exp(-t / 0.24);
+      const sign = rand() < 0.5 ? -1 : 1;
+      buf[pos] += sign * attackEnv * decayEnv;
+    }
+
+    // 4) Time-varying high-frequency air absorption + 135 Hz sub/DC cleanup + click-free edge tapers
+    // Control rate updates every 64 samples (~1.3 ms at 48 kHz) keep generation ~2-3 ms with zero audible stepping.
+    let lp = 0;
+    let hp = 0;
+    let prevLp = 0;
+    const fadeOutStart = length - fadeOutSamples;
+    const invFadeIn = 1 / fadeInSamples;
+    const invFadeOut = Math.PI / Math.max(1, fadeOutSamples - 1);
+    const block = 64;
+    const fcBlockDecay = Math.exp(-block / (sr * 0.72));
+    const twoPiOverSr = (-2 * Math.PI) / sr;
+    let fcDecay = 1;
+    let lpAlpha = 1 - Math.exp(twoPiOverSr * Math.min(nyquistSafe, 1450 + 7750));
+
+    for (let i = 0; i < length; i++) {
+      if ((i & 63) === 0 && i > 0) {
+        fcDecay *= fcBlockDecay;
+        const fc = Math.min(nyquistSafe, 1450 + 7750 * fcDecay);
+        lpAlpha = 1 - Math.exp(twoPiOverSr * fc);
+      }
+      lp += lpAlpha * (buf[i] - lp);
+      hp = hpAlpha * (hp + lp - prevLp);
+      prevLp = lp;
+
+      if (i < fadeInSamples) {
+        buf[i] = hp * (i * invFadeIn);
+      } else if (i >= fadeOutStart) {
+        buf[i] = hp * 0.5 * (1 + Math.cos((i - fadeOutStart) * invFadeOut));
+      } else {
+        buf[i] = hp;
+      }
+    }
+    buf[0] = 0;
+    buf[length - 1] = 0;
+  };
+
+  populateChannel(left, 0x2f6e2b1d, EARLY_REFL_LEFT_MS);
+  populateChannel(right, 0x7c9a5e3b, EARLY_REFL_RIGHT_MS);
+
+  // 5) Parseval energy normalization so loudness is consistent across all sample rates
+  let energyL = 0;
+  let energyR = 0;
+  let peak = 0;
+  for (let i = 0; i < length; i++) {
+    const l = left[i];
+    const r = right[i];
+    energyL += l * l;
+    energyR += r * r;
+    const al = Math.abs(l);
+    const ar = Math.abs(r);
+    if (al > peak) peak = al;
+    if (ar > peak) peak = ar;
+  }
+  const avgEnergy = 0.5 * (energyL + energyR);
+  const targetEnergy = 0.42;
+  let scale = avgEnergy > 1e-12 ? Math.sqrt(targetEnergy / avgEnergy) : 1;
+  if (peak * scale > 0.9) scale = 0.9 / peak;
+
+  for (let i = 0; i < length; i++) {
+    left[i] *= scale;
+    right[i] *= scale;
+  }
+
+  const result: VelvetIrPcm = { left, right };
+  VELVET_IR_PCM_CACHE.set(sr, result);
+  return result;
+}
+
 export class EffectsRack {
   public inputNode: GainNode;
   public dryNode: GainNode;
+  public dryMasterInput: GainNode;
+  public reverbSendInput: GainNode;
+  public delaySendInput: GainNode;
   public delayInput!: GainNode;
   public delayLeft!: DelayNode;
   public delayRight!: DelayNode;
@@ -43,6 +195,10 @@ export class EffectsRack {
   private delayFlutterOsc: OscillatorNode | null = null;
   private delayFlutterGain: GainNode | null = null;
   private reverbLfo: OscillatorNode | null = null;
+  private convolverNode: ConvolverNode | null = null;
+  private convolverDamping: BiquadFilterNode | null = null;
+  private convolverGain: GainNode | null = null;
+  private combTailGain: GainNode | null = null;
   private combFilters: { delay: DelayNode; feedback: GainNode; damping: BiquadFilterNode; baseDelay: number }[] = [];
   private wetNodes: AudioNode[] = [];
   private params: EffectsParams | null = null;
@@ -77,12 +233,42 @@ export class EffectsRack {
     this.eqMid.connect(this.eqHigh);
     this.eqHigh.connect(destinationNode);
 
+    // Persistent studio bus entries (survive killTail() intact)
+    this.dryMasterInput = ctx.createGain();
+    this.dryMasterInput.gain.setValueAtTime(1, now);
+    this.dryMasterInput.connect(this.eqMasterBus);
+
+    this.reverbSendInput = ctx.createGain();
+    this.reverbSendInput.gain.setValueAtTime(1, now);
+
+    this.delaySendInput = ctx.createGain();
+    this.delaySendInput.gain.setValueAtTime(1, now);
+
     this.inputNode = ctx.createGain(); this.dryNode = ctx.createGain();
     this.dryNode.gain.setValueAtTime(1, ctx.currentTime);
     this.inputNode.connect(this.dryNode); this.dryNode.connect(this.eqMasterBus);
     this.createWetGraph();
   }
   private keep<T extends AudioNode>(node: T): T { this.wetNodes.push(node); return node; }
+  private getOrCreateVelvetIR(ctx: AudioContext): AudioBuffer | null {
+    if (typeof ctx.createBuffer !== 'function') return null;
+    const cached = VELVET_IR_BUFFER_CACHE.get(ctx);
+    if (cached) return cached;
+    const pcm = generateVelvetHallPCM(ctx.sampleRate);
+    const sr = Number.isFinite(ctx.sampleRate) && ctx.sampleRate >= 4000 ? Math.round(ctx.sampleRate) : 44100;
+    const buffer = ctx.createBuffer(2, pcm.left.length, sr);
+    const ch0 = buffer.getChannelData(0);
+    ch0.set(pcm.left);
+    if (buffer.numberOfChannels > 1) {
+      const ch1 = buffer.getChannelData(1);
+      if (ch1 !== ch0) ch1.set(pcm.right);
+    }
+    VELVET_IR_BUFFER_CACHE.set(ctx, buffer);
+    return buffer;
+  }
+  public isConvolverActive(): boolean {
+    return this.convolverNode !== null;
+  }
   private createWetGraph(): void {
     const ctx = this.ctx, now = ctx.currentTime;
     this.delayInput = this.keep(ctx.createGain());
@@ -96,7 +282,9 @@ export class EffectsRack {
     this.delayLeft.delayTime.setValueAtTime(0.375, now); this.delayRight.delayTime.setValueAtTime(0.5, now);
     this.delayFeedbackLeft.gain.setValueAtTime(0.45, now); this.delayFeedbackRight.gain.setValueAtTime(0.45, now);
     this.delayWet.gain.setValueAtTime(0.3, now);
-    this.inputNode.connect(this.delayInput); this.delayInput.connect(this.delayLeft);
+    this.inputNode.connect(this.delayInput);
+    this.delaySendInput.connect(this.delayInput);
+    this.delayInput.connect(this.delayLeft);
     // Feedback path: low-pass (tape darkening) -> high-pass (keeps repeats out of the low end) ->
     // wide-headroom oversampled soft saturation (warms peaks smoothly without flat-clipping).
     this.delayLeft.connect(this.delayFilter); this.delayFilter.connect(delayHighpass);
@@ -126,6 +314,7 @@ export class EffectsRack {
     this.reverbInput = this.keep(ctx.createGain()); this.reverbWet = this.keep(ctx.createGain());
     this.reverbWet.gain.setValueAtTime(0.35, now);
     this.inputNode.connect(this.reverbInput);
+    this.reverbSendInput.connect(this.reverbInput);
 
     // Dynamic inter-effect routing nodes
     this.delayToReverbGain = this.keep(ctx.createGain());
@@ -142,7 +331,7 @@ export class EffectsRack {
   }
   private setupReverb(): void {
     const ctx = this.ctx, now = ctx.currentTime;
-    // Pre-delay separates the dry attack from the wash; the 180 Hz high-pass keeps sub-bass out of comb tanks.
+    // Pre-delay separates the dry attack from the wash; the 180 Hz high-pass keeps sub-bass out of reverb tanks.
     const preDelay = this.keep(ctx.createDelay(0.2)); preDelay.delayTime.setValueAtTime(0.032, now);
     const highpass = this.keep(ctx.createBiquadFilter()); highpass.type = 'highpass'; highpass.frequency.setValueAtTime(180, now); highpass.Q.setValueAtTime(FLAT_Q, now);
     this.reverbInput.connect(preDelay); preDelay.connect(highpass);
@@ -176,6 +365,48 @@ export class EffectsRack {
     };
     const left = diffuseChannel(bank(REVERB_BANK_LEFT), 0.0053);
     const right = diffuseChannel(bank(REVERB_BANK_RIGHT), 0.0037);
+
+    // Procedural Velvet-Noise Studio Hall Convolver (primary silk reverb when Web Audio supports ConvolverNode)
+    let combDest: AudioNode = this.reverbWet;
+    if (typeof ctx.createConvolver === 'function' && typeof ctx.createBuffer === 'function') {
+      try {
+        const irBuffer = this.getOrCreateVelvetIR(ctx);
+        if (irBuffer) {
+          const convolver = this.keep(ctx.createConvolver());
+          if ('normalize' in convolver) convolver.normalize = false;
+          convolver.buffer = irBuffer;
+
+          const convDamping = this.keep(ctx.createBiquadFilter());
+          convDamping.type = 'lowpass';
+          convDamping.frequency.setValueAtTime(4800, now);
+          convDamping.Q.setValueAtTime(FLAT_Q, now);
+
+          const convGain = this.keep(ctx.createGain());
+          convGain.gain.setValueAtTime(0.74, now);
+
+          const combGain = this.keep(ctx.createGain());
+          combGain.gain.setValueAtTime(0.24, now);
+          combGain.connect(this.reverbWet);
+
+          highpass.connect(convolver);
+          convolver.connect(convDamping);
+          convDamping.connect(convGain);
+          convGain.connect(this.reverbWet);
+
+          this.convolverNode = convolver;
+          this.convolverDamping = convDamping;
+          this.convolverGain = convGain;
+          this.combTailGain = combGain;
+          combDest = combGain;
+        }
+      } catch {
+        this.convolverNode = null;
+        this.convolverDamping = null;
+        this.convolverGain = null;
+        this.combTailGain = null;
+      }
+    }
+
     if (ctx.createStereoPanner) {
       const panLeft = this.keep(ctx.createStereoPanner()), panRight = this.keep(ctx.createStereoPanner());
       const crossLR = this.keep(ctx.createGain()), crossRL = this.keep(ctx.createGain());
@@ -184,8 +415,8 @@ export class EffectsRack {
       left.connect(panLeft); right.connect(panRight);
       left.connect(crossLR); crossLR.connect(panRight);
       right.connect(crossRL); crossRL.connect(panLeft);
-      panLeft.connect(this.reverbWet); panRight.connect(this.reverbWet);
-    } else { left.connect(this.reverbWet); right.connect(this.reverbWet); }
+      panLeft.connect(combDest); panRight.connect(combDest);
+    } else { left.connect(combDest); right.connect(combDest); }
   }
   public updateParams(params: EffectsParams): void {
     this.params = { ...params };
@@ -214,6 +445,13 @@ export class EffectsRack {
     for (const comb of this.combFilters) {
       comb.feedback.gain.setTargetAtTime(bounded(Math.pow(10, -3 * comb.baseDelay / decay), 0.2, 0.96), now, SMOOTH);
       comb.damping.frequency.setTargetAtTime(1000 + (1 - damping) * 6500, now, 0.2);
+    }
+    if (this.convolverGain && this.combTailGain && this.convolverDamping) {
+      const convLevel = bounded(0.58 + Math.min(1, decay / 6) * 0.24, 0.55, 0.86);
+      const combLevel = bounded(0.16 + Math.min(1, Math.max(0, (decay - 1.5) / 10)) * 0.28, 0.14, 0.48);
+      this.convolverGain.gain.setTargetAtTime(convLevel, now, SMOOTH);
+      this.combTailGain.gain.setTargetAtTime(combLevel, now, SMOOTH);
+      this.convolverDamping.frequency.setTargetAtTime(1400 + (1 - damping) * 7800, now, 0.2);
     }
     this.reverbWet.gain.setTargetAtTime(reverbBypassed ? 0 : bounded(params.reverbMix, 0, 0.72), now, SMOOTH);
     if (params.masterDrive !== undefined) this.onDrive(warmthBypassed ? 0 : params.masterDrive);
@@ -279,10 +517,15 @@ export class EffectsRack {
   public killTail(): void {
     try { this.inputNode.disconnect(this.delayInput); } catch { /* detached */ }
     try { this.inputNode.disconnect(this.reverbInput); } catch { /* detached */ }
+    try { this.delaySendInput.disconnect(this.delayInput); } catch { /* detached */ }
+    try { this.reverbSendInput.disconnect(this.reverbInput); } catch { /* detached */ }
     try { this.delayFlutterOsc?.stop(); } catch { /* stopped */ }
     try { this.reverbLfo?.stop(); } catch { /* stopped */ }
-    for (const node of this.wetNodes) node.disconnect();
+    for (const node of this.wetNodes) {
+      try { node.disconnect(); } catch { /* detached */ }
+    }
     this.wetNodes = []; this.combFilters = []; this.delayFlutterOsc = null; this.delayFlutterGain = null; this.reverbLfo = null;
+    this.convolverNode = null; this.convolverDamping = null; this.convolverGain = null; this.combTailGain = null;
     this.createWetGraph();
     if (this.params) this.updateParams(this.params);
   }

@@ -1,10 +1,11 @@
-import type { AmbientSynthParams, DrumVoiceParams, EffectsParams, StepContext, MusicalScale } from '../../types';
+import { SYNTH_VOICE_ENGINES, type AmbientSynthParams, type DrumVoiceParams, type EffectsParams, type StepContext, type MusicalScale, type SynthVoiceEngine } from '../../types';
 import { TIMBRES, CHORD_PATTERNS, CHORD_PACES, CHORD_TEXTURES, DRUM_MODELS, DRONE_STYLES, MELODY_STYLES, BASS_STYLES, RHYTHM_ALGORITHMS, VOICING_FAMILIES, MIDI_FEEL_MODES, type ChaosMode, type DrumModel, type DroneStyle, type MelodyStyle, type BassStyle, type RhythmAlgorithm, type VoicingFamily, type MidiFeelMode, type ChordPattern, type ChordPace, type ChordLoopMode, type ChordTexture, type MidiInputMode, type CustomMotifNote, type JamEvent, type JamLayer, type JamPosition, type JamSession, type LayerSettings, type MacroName, type MidiClip, type ClipTempo, type ClipRawEvent, type ArrangementSection, type DrumVoice, type SequenceBlock, type SequencerPosition, type Timbre, type CustomMacro, type CustomMacroTarget, type EffectChainMode, type EffectChainSettings, type EffectModuleId, type EffectModuleConfig, type AtmosphereKind, type JamStyle } from '../../types/jam';
 import { MasterAudio } from '../audio/audioContext';
 import { AmbientSynth } from '../audio/ambientSynth';
 import { DrumSynth } from '../audio/drumSynth';
 import { EffectsRack } from '../audio/effects';
 import { StereoEnsemble } from '../audio/ensemble';
+import { MixConsole } from '../audio/mixConsole';
 import { AtmosphereBed } from '../audio/atmosphere';
 import { AudioRecorder } from '../audio/recorder';
 import { MusicalClock } from '../clock';
@@ -108,12 +109,22 @@ export const LEGACY_LAYER_CHANNELS: Record<string, number> = {
   drone: 1, chords: 1, bass: 3, melody: 2, kick: 10, snare: 10, hihat: 10, perc: 10,
 };
 
+function defaultVoiceEngineFor(role: JamLayer['role'], timbre: Timbre): SynthVoiceEngine {
+  if (role === 'bass') return 'pureSubMono';
+  if (timbre === 'celeste') return 'feltKeys';
+  if (timbre === 'keys' || timbre === 'bell' || timbre === 'glass') return 'fmTine';
+  if (timbre === 'strings') return 'bowedFormant';
+  return 'analogEnsemble';
+}
+
 export function ambientPatch(layer: JamLayer, session: JamSession, beat = 0, cutoffOffset = 0, timbreOverride?: Timbre): AmbientSynthParams {
   const timbre = timbreOverride || layer.settings.timbre; const bass = layer.role === 'bass'; const pluck = timbre === 'keys' || timbre === 'bell' || timbre === 'celeste';
   const movement = layer.locked || layer.frozen ? 0 : session.macros.movement;
   const drift = session.evolving ? Math.sin(beat / 37 + layer.id.length + (timbreOverride ? 1.7 : 0)) * movement : 0;
   const warmth = session.macros.warmth;
+  const defaultVoiceEngine = defaultVoiceEngineFor(layer.role, timbre);
   const base: AmbientSynthParams = { rootNote: session.root, scale: session.scale,
+    voiceEngine: defaultVoiceEngine,
     osc1Wave: timbre === 'strings' || timbre === 'solina' ? 'sawtooth' : timbre === 'bell' ? 'sine' : timbre === 'keys' || timbre === 'celeste' ? 'triangle' : 'sine',
     osc2Wave: timbre === 'strings' || timbre === 'solina' ? 'sawtooth' : 'triangle', osc3Wave: timbre === 'air' || timbre === 'bell' || timbre === 'shimmer' ? 'sine' : 'triangle',
     detuneSpread: bass ? 2.5 : timbre === 'strings' || timbre === 'solina' ? 14 : timbre === 'air' || timbre === 'shimmer' ? 10 : 4 + movement * 4,
@@ -260,6 +271,9 @@ export function ambientPatch(layer: JamLayer, session: JamSession, beat = 0, cut
     lfoRate: 0.12, lfoDepth: 0.08 + movement * 0.08, driftAmount: 0.15, voiceSpread: 0.5, volume: 0.32 });
   const useCustomPatch = !timbreOverride || timbreOverride === layer.settings.timbre;
   const patch = useCustomPatch ? mergeAudioPatch(base, layer.settings.audioPatch) : base;
+  if (!patch.voiceEngine || !(SYNTH_VOICE_ENGINES as readonly string[]).includes(patch.voiceEngine)) {
+    patch.voiceEngine = defaultVoiceEngine;
+  }
   if (useCustomPatch && layer.settings.audioPatch?.filterCutoff !== undefined) {
     const breathFactor = (1 - (warmth - 0.5) * 0.32) * (1 + drift * 0.20);
     patch.filterCutoff = clamp(layer.settings.audioPatch.filterCutoff * breathFactor + cutoffOffset, 20, 18000);
@@ -328,15 +342,15 @@ export function modulationAt(session: JamSession, recent: JamEvent[], beat: numb
 }
 
 export const ROLE_GAIN = {
-  drone: 1.0,
-  chords: 1.15,
-  chords_b: 0.9,
-  bass: 1.35,
-  melody: 1.2,
-  kick: 1.25,
-  snare: 1.0,
-  hihat: 0.85,
-  perc: 0.9,
+  drone: 0.90,
+  chords: 1.05,
+  chords_b: 0.74,
+  bass: 1.12,
+  melody: 1.18,
+  kick: 1.18,
+  snare: 1.02,
+  hihat: 0.90,
+  perc: 0.92,
 } as const;
 
 /** Sounding / releasing voice limits. Releasing is generous for pads: cutting a long tail early is audible. */
@@ -362,6 +376,7 @@ export class JamEngine {
   private clock: MusicalClock | null = null;
   private rack: EffectsRack | null = null;
   private drums: DrumSynth | null = null;
+  private mixConsole: MixConsole | null = null;
   private padBus: GainNode | null = null; private ensemble: StereoEnsemble | null = null; private bed: AtmosphereBed | null = null; private lastAtmosphereKey = '';
   private pendingEvolve = false; private pendingBarEvolve = false; private primeLayers: Set<string> | null = null; private primeSoft = false;
   private nextChordCache: { key: string; name: string } | null = null;
@@ -592,12 +607,17 @@ export class JamEngine {
     this.initialized = (async () => {
       const ctx = await this.audio.init();
       this.rack = new EffectsRack(ctx, this.audio.masterGain!);
-      this.padBus = ctx.createGain();
       this.ensemble = new StereoEnsemble(ctx);
-      this.padBus.connect(this.ensemble.input);
-      this.ensemble.output.connect(this.rack.inputNode);
-      if (AtmosphereBed.supported(ctx)) this.bed = new AtmosphereBed(ctx, this.padBus);
-      this.drums = new DrumSynth(ctx, this.rack.inputNode, new PRNG(streamSeed(this.state.seed, 'drum-audio')));
+      this.mixConsole = new MixConsole(ctx, this.rack, this.ensemble);
+      this.padBus = this.mixConsole.getPadDuckGain();
+      if (AtmosphereBed.supported(ctx)) this.bed = new AtmosphereBed(ctx, this.mixConsole.atmosphereInput);
+      this.drums = new DrumSynth(ctx, this.mixConsole.drumBodyInput, new PRNG(streamSeed(this.state.seed, 'drum-audio')));
+      this.drums.setVoiceOutputs({
+        kick: this.mixConsole.kickInput,
+        snare: this.mixConsole.drumBodyInput,
+        hihat: this.mixConsole.drumHatInput,
+        perc: this.mixConsole.drumBodyInput,
+      });
       this.clock = new MusicalClock(ctx); this.clock.setCallbacks(c => this.processStep(c)); this.clock.setBpm(this.state.bpm); this.clock.setSwing(this.state.swing);
       this.applySound();
     })().catch(error => { this.initialized = null; throw error; });
@@ -687,7 +707,16 @@ export class JamEngine {
       }
     }
     this.rack?.updateParams(effectiveEffects(this.state, offsets));
-    this.ensemble?.setAmount(this.state.ensemble ?? (this.state.style === 'lofi' ? 0.35 : this.state.style === 'techno' ? 0.45 : 0.6));
+    const ensembleAmount = this.state.ensemble ?? (this.state.style === 'lofi' ? 0.35 : this.state.style === 'techno' ? 0.45 : 0.6);
+    this.ensemble?.setAmount(ensembleAmount);
+    this.mixConsole?.updateMix({
+      style: this.state.style,
+      mixClarity: this.state.mixClarity ?? 0.75,
+      chordTimbre: this.state.layers.find(l => l.role === 'chords')?.settings.timbre,
+      space: this.state.macros.space,
+      warmth: this.state.macros.warmth,
+      ensemble: ensembleAmount,
+    });
     const beat = this.getPosition().beat;
     for (const layer of this.state.layers) {
       const arrGain = (layer.locked || layer.frozen) ? 1 : (this.arrangementMix[layer.id]?.gain ?? 1);
@@ -706,7 +735,7 @@ export class JamEngine {
     let synth = map.get(layer.id);
     if (!synth) {
       const [sounding, releasing] = voiceBudget(layer, this.state.lowResource);
-      const targetNode = (layer.role === 'chords' || layer.role === 'drone') ? (this.padBus || this.rack!.inputNode) : this.rack!.inputNode;
+      const targetNode = this.mixConsole?.getStemInput(layer.role, layer.drumVoice) || this.rack!.inputNode;
       synth = new AmbientSynth(this.audio.ctx!, targetNode, sounding, releasing,
         new PRNG(streamSeed(this.state.seed, `${preview ? 'preview-' : ''}${layer.id}-audio`)));
       map.set(layer.id, synth);
@@ -718,7 +747,8 @@ export class JamEngine {
     let synth = map.get(layer.id);
     if (!synth) {
       const [sounding, releasing] = voiceBudget(layer, this.state.lowResource);
-      synth = new AmbientSynth(this.audio.ctx!, this.padBus || this.rack!.inputNode, Math.max(4, Math.round(sounding * 0.75)), Math.max(4, Math.round(releasing * 0.75)),
+      const targetNode = this.mixConsole?.chordInput || this.padBus || this.rack!.inputNode;
+      synth = new AmbientSynth(this.audio.ctx!, targetNode, Math.max(4, Math.round(sounding * 0.75)), Math.max(4, Math.round(releasing * 0.75)),
         new PRNG(streamSeed(this.state.seed, `${preview ? 'preview-' : ''}${layer.id}-sec-audio`)));
       map.set(layer.id, synth);
     }
@@ -731,7 +761,21 @@ export class JamEngine {
     if (preview || session.outputMode === 'internal' || session.outputMode === 'both') {
       if (layer.role === 'drum') {
         const voice = layer.drumVoice || 'perc'; const params = drumPatch(voice, session, layer); if (!preview && voice === 'kick') this.duck(time);
-        if (preview && !this.previewDrums) this.previewDrums = new DrumSynth(this.audio.ctx!, this.rack!.inputNode, new PRNG(streamSeed(session.seed, 'preview-drums')));
+        if (preview && !this.previewDrums) {
+          this.previewDrums = new DrumSynth(
+            this.audio.ctx!,
+            this.mixConsole?.drumBodyInput || this.rack!.inputNode,
+            new PRNG(streamSeed(session.seed, 'preview-drums')),
+          );
+          if (this.mixConsole) {
+            this.previewDrums.setVoiceOutputs({
+              kick: this.mixConsole.kickInput,
+              snare: this.mixConsole.drumBodyInput,
+              hihat: this.mixConsole.drumHatInput,
+              perc: this.mixConsole.drumBodyInput,
+            });
+          }
+        }
         const drums = preview ? this.previewDrums : this.drums;
         const drumVol = layer.volume * (ROLE_GAIN[voice] ?? 1) * arrGain;
         if (voice === 'kick') drums?.triggerKick(time, note.velocity, params, drumVol);
@@ -837,11 +881,19 @@ export class JamEngine {
       }
     }
   }
-  /** Kick-triggered ducking of pads and atmosphere. Scheduled on the audio clock; smooth in and out, never a hard gate. */
+  /** Kick-triggered ducking of pads, atmosphere and kick-to-bass pocket. Scheduled on the audio clock; smooth in and out, never a hard gate. */
   private duck(time: number): void {
-    const pumpBypassed = this.state.effectChain?.modules.find(m => m.id === 'pump')?.bypassed;
-    const depth = this.state.pump ?? 0; const gain = this.padBus?.gain; if (!gain || depth <= 0 || pumpBypassed) return;
-    gain.cancelScheduledValues?.(time); gain.setTargetAtTime(1 - depth * 0.55, time, 0.014); gain.setTargetAtTime(1, time + 0.07, 0.17);
+    const pumpBypassed = !!this.state.effectChain?.modules.find(m => m.id === 'pump')?.bypassed;
+    const depth = this.state.pump ?? 0;
+    if (this.mixConsole) {
+      this.mixConsole.duckKick(time, depth, this.state.mixClarity ?? 0.75, pumpBypassed);
+      return;
+    }
+    const gain = this.padBus?.gain;
+    if (!gain || depth <= 0 || pumpBypassed) return;
+    gain.cancelScheduledValues?.(time);
+    gain.setTargetAtTime(1 - depth * 0.55, time, 0.014);
+    gain.setTargetAtTime(1, time + 0.07, 0.17);
   }
   /**
    * Flow: every N bars choose one gentle move (bloom, darken, brighten, breathe, strip back, return).
@@ -1143,7 +1195,10 @@ export class JamEngine {
     } else if (patch.midiClockEnabled === true && !old.midiClockEnabled && this.running && this.state.outputMode !== 'internal') {
       this.midi.sendRealtime(0xfa, this.state.globalOutputId);
     }
-    const continuous = ['bpm', 'swing', 'volume', 'macros', 'atmosphere', 'pump', 'flow']; const keys = Object.keys(patch);
+    if (patch.ensembleGlue !== undefined && this.state.ensembleGlue !== old.ensembleGlue) {
+      this.composer.clearPlans();
+    }
+    const continuous = ['bpm', 'swing', 'volume', 'macros', 'atmosphere', 'pump', 'ensemble', 'ensembleGlue', 'mixClarity', 'flow']; const keys = Object.keys(patch);
     let historyGroup = keys.every(k => continuous.includes(k)) ? `session:${keys.join(',')}` : '';
     if (keys.length === 1 && patch.effectsPatch) { const changed = [...new Set([...Object.keys(old.effectsPatch || {}), ...Object.keys(patch.effectsPatch)])].filter(key => (old.effectsPatch as Record<string, number> | undefined)?.[key] !== (patch.effectsPatch as Record<string, number>)[key]); if (changed.length === 1 && Object.hasOwn(patch.effectsPatch, changed[0])) historyGroup = `fx:${changed[0]}`; }
     if (keys.length === 1 && patch.modRoutes && old.modRoutes?.length === patch.modRoutes.length) { const changed = patch.modRoutes.filter(route => JSON.stringify(route) !== JSON.stringify(old.modRoutes!.find(r => r.id === route.id))); if (changed.length === 1) { const route = changed[0]; const prior = old.modRoutes.find(r => r.id === route.id); if (prior && prior.depth !== route.depth && prior.source === route.source && prior.destination === route.destination && prior.enabled === route.enabled) historyGroup = `mod:${route.id}:depth`; } }
@@ -1320,11 +1375,27 @@ export class JamEngine {
   setMacro(name: MacroName, value: number): void {
     this.state.macros[name] = clamp(value, 0, 1); this.applySound(); this.remember(`macro:${name}`); this.notify();
   }
+  /** Set MusicalConductor ensemble cohesion (0..1, default 0.78). Clears composer plans so new pocket/voicing rules apply immediately. */
+  setEnsembleGlue(value: number): void {
+    this.state.ensembleGlue = clamp(Number.isFinite(value) ? value : (this.state.ensembleGlue ?? 0.78), 0, 1);
+    this.composer.clearPlans();
+    this.remember('session:ensembleGlue');
+    this.notify();
+  }
+  /** Set 5-Bus Studio Mix Clarity (0..1, default 0.75). Continuous audio-only bus EQ carving, kick-to-bass pocket, and stem send balance. */
+  setMixClarity(value: number): void {
+    this.state.mixClarity = clamp(Number.isFinite(value) ? value : (this.state.mixClarity ?? 0.75), 0, 1);
+    this.applySound();
+    this.remember('session:mixClarity');
+    this.notify();
+  }
   async loadScene(sceneId: string): Promise<void> {
     const wasRunning = this.running; this.panic();
     const previous = this.state; this.state = createSession(sceneId, previous.seed);
     this.state.outputMode = previous.outputMode; this.state.globalOutputId = previous.globalOutputId; this.state.lowResource = previous.lowResource; this.state.pinned = previous.pinned; if (previous.pinnedParams) this.state.pinnedParams = sanitizePinnedParams(previous.pinnedParams, this.state);
     if (!this.state.midiFeel) this.state.midiFeel = previous.midiFeel || 'human';
+    if (this.state.ensembleGlue === undefined) this.state.ensembleGlue = previous.ensembleGlue ?? 0.78;
+    if (this.state.mixClarity === undefined) this.state.mixClarity = previous.mixClarity ?? 0.75;
     this.state.sequencerEnabled = previous.sequencerEnabled ?? true;
     const prevMacroAuto = previous.macroAutomationEnabled ?? false;
     this.state.macroAutomationEnabled = prevMacroAuto;
@@ -1366,11 +1437,34 @@ export class JamEngine {
    */
   mutate(_loudnessSafe = true): void {
     this.composer.vary(); const rng = new PRNG(streamSeed(this.state.seed, 'mutation', this.history.length)); const notes: string[] = [];
+    let resolvedChordTimbre: Timbre = this.state.layers.find(l => l.role === 'chords')?.settings.timbre ?? 'warm';
     this.state.layers = this.state.layers.map(layer => {
       if (layer.locked || layer.frozen) return layer;
       let timbre = layer.settings.timbre; const palette = layer.role === 'chords' || layer.role === 'melody' ? TIMBRE_PALETTES[layer.role][this.state.style] : undefined;
-      if (palette && palette.includes(timbre) && rng.chance(0.55)) { const options = palette.filter(t => t !== timbre); timbre = rng.pick(options); notes.push(`${layer.name}: ${timbre}`); }
-      return { ...layer, settings: { ...layer.settings, timbre, density: clamp(layer.settings.density + rng.range(-0.1, 0.1) * this.state.macros.movement, layer.settings.mutationDensityMin ?? 0, layer.settings.mutationDensityMax ?? 1) } };
+      let timbreChanged = false;
+      if (palette && palette.includes(timbre) && rng.chance(0.55)) {
+        let options = palette.filter(t => t !== timbre);
+        if (layer.role === 'melody') {
+          const complementary = options.filter(t => t !== resolvedChordTimbre);
+          if (complementary.length) options = complementary;
+        }
+        timbre = rng.pick(options);
+        timbreChanged = true;
+        notes.push(`${layer.name}: ${timbre}`);
+      }
+      if (layer.role === 'chords') resolvedChordTimbre = timbre;
+      const nextAudioPatch = timbreChanged && layer.settings.audioPatch?.voiceEngine
+        ? { ...layer.settings.audioPatch, voiceEngine: defaultVoiceEngineFor(layer.role, timbre) }
+        : layer.settings.audioPatch;
+      return {
+        ...layer,
+        settings: {
+          ...layer.settings,
+          timbre,
+          ...(nextAudioPatch !== undefined ? { audioPatch: nextAudioPatch } : {}),
+          density: clamp(layer.settings.density + rng.range(-0.1, 0.1) * this.state.macros.movement, layer.settings.mutationDensityMin ?? 0, layer.settings.mutationDensityMax ?? 1),
+        },
+      };
     });
 
     if (this.running) this.pendingEvolve = true;
@@ -1395,62 +1489,184 @@ export class JamEngine {
   }
 
   /**
-   * Radical Random. Daring, creative quantum re-composition.
-   * Completely randomizes root, scale, BPM, rhythm algorithms, timbres, and effect chains,
-   * while keeping loudness safe and within musical constraints (no clipping or harsh ringing).
-   * Atmosphere is guaranteed to stay <= 0.10.
+   * Radical Random — Coherent Ensemble Curator.
+   * Re-composes key, style, tempo, unified groove family, complementary chord/melody timbres,
+   * subby mono bass, voicing family, MIDI feel, and studio cohesion controls while preserving
+   * loudness safety, locked/frozen layers, and strict atmosphere <= 0.10.
    */
   radicalRandomize(options: { keepBpm?: boolean; keepKey?: boolean } = {}): void {
     const rng = new PRNG(Math.floor(nowPerf()) ^ this.state.seed ^ Math.floor(Math.random() * 1000000));
     const notes: string[] = [];
 
-    // 1. Musical Scale & Root
-    const roots = [43, 45, 46, 48, 50, 52, 53, 55]; // G1..G2 range (sub-bass / drone sweetspot)
-    const scales: MusicalScale[] = ['dorian', 'aeolian', 'lydian', 'phrygian', 'majorPentatonic', 'minorPentatonic', 'hirajoshi'];
-    if (!options.keepKey) {
-      this.state.root = rng.pick(roots);
-      this.state.scale = rng.pick(scales);
-      notes.push(`${rootPitchName(this.state.root)} ${this.state.scale}`);
-    }
-
-    // 2. Tempo & Swing
+    // 1. Style, Tempo & Swing
     const styles: JamStyle[] = ['ambient', 'lofi', 'techno'];
     const chosenStyle = rng.pick(styles);
     this.state.style = chosenStyle;
 
+    // 2. Musical Scale & Root (style-coherent)
+    const roots = [43, 45, 46, 48, 50, 52, 53, 55]; // G1..G2 range (sub-bass / drone sweetspot)
+    const scalesByStyle: Record<JamStyle, MusicalScale[]> = {
+      lofi: ['dorian', 'aeolian', 'lydian', 'majorPentatonic', 'minorPentatonic'],
+      techno: ['aeolian', 'phrygian', 'dorian', 'minorPentatonic'],
+      ambient: ['dorian', 'aeolian', 'lydian', 'phrygian', 'majorPentatonic', 'minorPentatonic', 'hirajoshi'],
+    };
+    if (!options.keepKey) {
+      this.state.root = rng.pick(roots);
+      this.state.scale = rng.pick(scalesByStyle[chosenStyle]);
+      notes.push(`${rootPitchName(this.state.root)} ${this.state.scale}`);
+    }
+
     if (!options.keepBpm) {
       const tempos = chosenStyle === 'techno'
-        ? [108, 112, 114, 116, 120, 124]
+        ? [104, 108, 112, 114, 116, 118, 120]
         : chosenStyle === 'lofi'
-        ? [68, 72, 74, 78, 82, 86]
-        : [54, 60, 66, 72, 78, 84, 88, 94];
+        ? [68, 70, 72, 74, 76, 78, 82]
+        : [56, 60, 66, 72, 78, 82, 86, 90];
       const newBpm = rng.pick(tempos);
       this.state.bpm = newBpm;
       this.clock?.setBpm(newBpm);
       notes.push(`${newBpm} BPM`);
     }
 
-    this.state.swing = chosenStyle === 'lofi' ? rng.range(0.24, 0.42) : rng.chance(0.3) ? rng.range(0.08, 0.18) : 0;
+    this.state.swing = chosenStyle === 'lofi'
+      ? Number(rng.range(0.26, 0.40).toFixed(2))
+      : chosenStyle === 'techno'
+      ? (rng.chance(0.45) ? Number(rng.range(0.06, 0.14).toFixed(2)) : 0)
+      : (rng.chance(0.5) ? Number(rng.range(0.04, 0.14).toFixed(2)) : 0);
     this.clock?.setSwing(this.state.swing);
 
-    // 3. Reset and vary composer for the new harmonic structure
+    // 3. Style-coherent Voicing Family, MIDI Feel, Harmony & Studio Intelligence
+    const voicingPool: Record<JamStyle, VoicingFamily[]> = {
+      lofi: ['lofiOpen', 'jazz', 'open9'],
+      techno: ['quartal', 'sus', 'power', 'open9'],
+      ambient: ['open9', 'sus', 'quartal', 'triad', 'power'],
+    };
+    const feelPool: Record<JamStyle, MidiFeelMode[]> = {
+      lofi: ['laidBack', 'human'],
+      techno: ['tight', 'human'],
+      ambient: ['legato', 'human', 'laidBack'],
+    };
+    const progPool: Record<JamStyle, number[][][]> = {
+      lofi: [
+        [[0, 3, 5, 4], [0, 5, 3, 6]],
+        [[0, 3, 1, 4], [0, 5, 3, 4]],
+        [[0, 5, 3, 4], [0, 3, 6, 2]],
+      ],
+      techno: [
+        [[0, 0, 5, 3], [0, 3, 5, 4]],
+        [[0, 3, 0, 5], [0, 5, 3, 4]],
+        [[0, 2, 4, 3], [0, 4, 5, 2]],
+      ],
+      ambient: [
+        [[0, 5, 6, 4], [0, 3, 5, 6]],
+        [[0, 1, 4, 2], [0, 4, 1, 5]],
+        [[0, 2, 5, 4], [0, 5, 2, 6]],
+      ],
+    };
+    this.state.voicingFamily = rng.pick(voicingPool[chosenStyle]);
+    this.state.midiFeel = rng.pick(feelPool[chosenStyle]);
+    this.state.progressions = rng.pick(progPool[chosenStyle]).map(p => [...p]);
+    this.state.ensembleGlue = Number(rng.range(0.72, 0.92).toFixed(2));
+    this.state.mixClarity = Number(rng.range(0.68, 0.88).toFixed(2));
+    this.state.ensemble = Number((
+      chosenStyle === 'lofi' ? rng.range(0.28, 0.42)
+      : chosenStyle === 'techno' ? rng.range(0.36, 0.54)
+      : rng.range(0.52, 0.74)
+    ).toFixed(2));
+    this.state.pump = Number((
+      chosenStyle === 'techno' ? rng.range(0.34, 0.48)
+      : chosenStyle === 'lofi' ? rng.range(0.20, 0.32)
+      : rng.range(0.14, 0.26)
+    ).toFixed(2));
+
+    // Reset and vary composer for the new harmonic structure
     this.composer.reset();
     this.composer.vary();
 
-    // 4. Macro Values
+    // 4. Macro Values (style-matched)
     this.state.macros = {
-      movement: clamp(rng.range(0.30, 0.72), 0.1, 1),
-      density: clamp(rng.range(0.35, 0.75), 0.1, 1),
-      warmth: clamp(rng.range(0.48, 0.86), 0.1, 1),
-      space: clamp(rng.range(0.50, 0.92), 0.1, 1),
+      movement: clamp(rng.range(0.30, 0.68), 0.1, 1),
+      density: clamp(rng.range(0.38, 0.72), 0.1, 1),
+      warmth: clamp(chosenStyle === 'lofi' ? rng.range(0.64, 0.84) : rng.range(0.52, 0.78), 0.1, 1),
+      space: clamp(chosenStyle === 'lofi' ? rng.range(0.45, 0.72) : rng.range(0.66, 0.92), 0.1, 1),
     };
 
-    // 5. Scramble Layers & Instruments (respecting locks and freezes)
-    const chordTimbres: Timbre[] = ['strings', 'solina', 'shimmer', 'celeste', 'wash', 'glass', 'dub', 'keys', 'organ', 'warm'];
-    const melodyTimbres: Timbre[] = ['bell', 'glass', 'keys', 'celeste', 'shimmer', 'strings', 'air'];
-    const droneTimbres: Timbre[] = ['root', 'air', 'warm', 'solina'];
-    const bassTimbres: Timbre[] = ['warm', 'dub', 'root'];
-    const drumAlgos: RhythmAlgorithm[] = [...RHYTHM_ALGORITHMS];
+    // 5. Coherent Ensemble Curation (Unified Groove Family + Complementary Timbres + Subby Bass)
+    const groovePools: Record<JamStyle, RhythmAlgorithm[]> = {
+      lofi: ['chillhopBoomBap', 'softDustBeat', 'composed'],
+      techno: ['deepDubPulse', 'brokenDub', 'shakerFlow16', 'fourOnFloor'],
+      ambient: ['psybientGroove', 'cinematicHeart', 'halftime', 'organicFoley', 'minimalClick'],
+    };
+    const grooveFamily = rng.pick(groovePools[chosenStyle]);
+    const allowPolyAccent = chosenStyle === 'ambient' && ['psybientGroove', 'halftime', 'cinematicHeart'].includes(grooveFamily);
+    const polyTarget: 'hihat' | 'perc' | null = allowPolyAccent && rng.chance(0.42) ? rng.pick(['hihat', 'perc']) : null;
+
+    const chordPools: Record<JamStyle, Timbre[]> = {
+      lofi: ['keys', 'celeste', 'warm', 'organ', 'wash'],
+      techno: ['dub', 'solina', 'wash', 'root', 'glass'],
+      ambient: ['wash', 'solina', 'shimmer', 'strings', 'warm', 'celeste', 'glass', 'keys', 'root'],
+    };
+    const existingChords = this.state.layers.find(l => l.role === 'chords');
+    const chosenChordTimbre: Timbre = (existingChords?.locked || existingChords?.frozen)
+      ? existingChords.settings.timbre
+      : rng.pick(chordPools[chosenStyle]);
+
+    const padChordTimbres = new Set<Timbre>(['warm', 'wash', 'solina', 'strings', 'shimmer', 'dub', 'root', 'organ', 'air']);
+    const melodyCandidates: Timbre[] = padChordTimbres.has(chosenChordTimbre)
+      ? ['bell', 'glass', 'keys', 'celeste']
+      : (chosenChordTimbre === 'keys' || chosenChordTimbre === 'celeste')
+        ? ['air', 'bell', 'glass']
+        : ['bell', 'keys', 'celeste', 'air'];
+    const filteredMelody = melodyCandidates.filter(t => t !== chosenChordTimbre);
+    const chosenMelodyTimbre: Timbre = rng.pick(filteredMelody.length ? filteredMelody : melodyCandidates);
+
+    const droneTimbres: Timbre[] = chosenStyle === 'lofi'
+      ? ['warm', 'air', 'root']
+      : chosenStyle === 'techno'
+      ? ['root', 'warm', 'solina']
+      : ['root', 'air', 'warm', 'solina', 'strings', 'shimmer'];
+    const bassTimbres: Timbre[] = ['warm', 'root', 'dub'];
+
+    const bassStylesByStyle: Record<JamStyle, BassStyle[]> = {
+      lofi: ['lofiPocket', 'jazzWalk', 'breathingSub', 'warmGlide'],
+      techno: ['dubOffbeat', 'psyRoll', 'dubSubDrop', 'brokenSub', 'pulse8'],
+      ambient: ['psybientRolling', 'analogSeq8', 'berlinSequence', 'breathingSub', 'warmGlide', 'pedal', 'pulse8'],
+    };
+    const chordPatternsByStyle: Record<JamStyle, ChordPattern[]> = {
+      lofi: ['feltVoicing', 'lofiSpread', 'broken', 'wave', 'pad'],
+      techno: ['dubStabDelay', 'offbeatEcho', 'euclidean', 'syncopated', 'pulse'],
+      ambient: ['analogHorizon', 'pulse', 'pendulumArp', 'wave', 'pad', 'broken', 'cathedralChoir', 'sequencerRipple'],
+    };
+    const chordPacesByStyle: Record<JamStyle, ChordPace[]> = {
+      lofi: ['2-bars', '4-bars'],
+      techno: ['4-bars', '2-bars'],
+      ambient: ['4-bars', '8-bars', '2-bars'],
+    };
+    const melodyStylesByStyle: Record<JamStyle, MelodyStyle[]> = {
+      lofi: ['lofiHook', 'feltPhrase', 'warmPluckHook', 'callResponse', 'motif'],
+      techno: ['dubDelayArp', 'berlinLead', 'counterMelody', 'analogSeq16', 'motif'],
+      ambient: ['arpCascade', 'analogSeq16', 'filterWaveSeq', 'cinematicArc', 'glassHarmonics', 'poly7Stream', 'motif', 'bellDrops'],
+    };
+    const droneStylesByStyle: Record<JamStyle, DroneStyle[]> = {
+      lofi: ['warmSubBed', 'rootFifth', 'pedalTonic', 'rootOctave'],
+      techno: ['subCatharsis', 'darkMonolith', 'shiftingFifth', 'rootOctave'],
+      ambient: ['shiftingFifth', 'rootFifth', 'quartalStack', 'infiniteRibbon', 'evolvingFifths', 'crystallineHalo', 'binauralBreath'],
+    };
+    const snareModelsByStyle: Record<JamStyle, DrumModel[]> = {
+      lofi: ['brush', 'rim'],
+      techno: ['rim', 'clap'],
+      ambient: ['brush', 'rim', 'clap'],
+    };
+    const hatModelsByStyle: Record<JamStyle, DrumModel[]> = {
+      lofi: ['shakerHat', 'closedHat'],
+      techno: ['closedHat', 'shakerHat', 'tick808'],
+      ambient: ['shakerHat', 'closedHat'],
+    };
+    const percModelsByStyle: Record<JamStyle, DrumModel[]> = {
+      lofi: ['woodblock', 'vinylTick', 'shaker'],
+      techno: ['conga', 'clave', 'tick808'],
+      ambient: ['glassDrop', 'tablaTick', 'shaker', 'conga'],
+    };
 
     let chordPick = '';
     let melodyPick = '';
@@ -1462,75 +1678,136 @@ export class JamEngine {
       let density = layer.settings.density;
       let rhythmAlgorithm = layer.settings.rhythmAlgorithm;
       let drumPatch = layer.settings.drumPatch ? { ...layer.settings.drumPatch } : undefined;
+      let drumModel = layer.settings.drumModel;
+      let audioPatch = layer.settings.audioPatch;
+      let bassStyle = layer.settings.bassStyle;
+      let melodyStyle = layer.settings.melodyStyle;
+      let droneStyle = layer.settings.droneStyle;
+      let chordPattern = layer.settings.chordPattern;
+      let chordPace = layer.settings.chordPace;
+      let secondaryTimbre = layer.settings.secondaryTimbre;
+      let secondaryPattern = layer.settings.secondaryPattern;
+      let secondaryVolume = layer.settings.secondaryVolume;
+      let secondaryEnabled = layer.settings.secondaryEnabled;
 
       if (layer.role === 'chords') {
-        timbre = rng.pick(chordTimbres);
+        timbre = chosenChordTimbre;
         chordPick = timbre;
-        density = rng.range(0.65, 0.92);
+        density = rng.range(0.68, 0.90);
+        chordPattern = rng.pick(chordPatternsByStyle[chosenStyle]);
+        chordPace = rng.pick(chordPacesByStyle[chosenStyle]);
+        const secPool: Timbre[] = (['shimmer', 'air', 'solina', 'glass', 'celeste', 'strings', 'wash'] as Timbre[]).filter(t => t !== timbre);
+        secondaryEnabled = true;
+        secondaryTimbre = rng.pick(secPool);
+        secondaryPattern = rng.pick(['wave', 'pad', 'broken', 'pulse', 'cluster'] as ChordPattern[]);
+        secondaryVolume = Number(rng.range(0.38, 0.62).toFixed(2));
+        const chordEngine: SynthVoiceEngine =
+          timbre === 'keys' && chosenStyle === 'lofi'
+            ? rng.pick(['feltKeys', 'fmTine'])
+            : defaultVoiceEngineFor('chords', timbre);
+        audioPatch = { voiceEngine: chordEngine };
       } else if (layer.role === 'melody') {
-        timbre = rng.pick(melodyTimbres);
+        timbre = chosenMelodyTimbre;
         melodyPick = timbre;
-        density = rng.range(0.25, 0.52);
+        density = rng.range(0.28, 0.50);
+        melodyStyle = rng.pick(melodyStylesByStyle[chosenStyle]);
+        const isPluckStyle = ['arpCascade', 'warmPluckHook', 'analogSeq16', 'dubDelayArp'].includes(melodyStyle);
+        const melodyEngine: SynthVoiceEngine =
+          isPluckStyle && rng.chance(0.55)
+            ? 'pluckedMallet'
+            : timbre === 'keys' && chosenStyle === 'lofi'
+            ? rng.pick(['feltKeys', 'fmTine'])
+            : defaultVoiceEngineFor('melody', timbre);
+        audioPatch = { voiceEngine: melodyEngine };
       } else if (layer.role === 'drone') {
         timbre = rng.pick(droneTimbres);
-        density = rng.range(0.70, 0.95);
+        density = rng.range(0.74, 0.94);
+        droneStyle = rng.pick(droneStylesByStyle[chosenStyle]);
+        audioPatch = { voiceEngine: defaultVoiceEngineFor('drone', timbre) };
       } else if (layer.role === 'bass') {
         timbre = rng.pick(bassTimbres);
-        density = rng.range(0.40, 0.90);
+        density = rng.range(0.52, 0.90);
+        bassStyle = rng.pick(bassStylesByStyle[chosenStyle]);
+        const bassOsc1: OscillatorType = rng.pick(['sine', 'triangle']);
+        const bassCutoff = Math.round(rng.range(165, 280)); // strictly <= 285 Hz subby bass
+        audioPatch = {
+          voiceEngine: 'pureSubMono',
+          osc1Wave: bassOsc1,
+          osc2Wave: bassOsc1 === 'sine' ? 'triangle' : 'sine',
+          osc3Wave: 'sine',
+          filterCutoff: bassCutoff,
+          filterResonance: Number(rng.range(0.55, 1.05).toFixed(2)),
+          filterEnvAmount: Number(rng.range(0.08, 0.22).toFixed(2)),
+          subLevel: Number(rng.range(0.34, 0.44).toFixed(2)),
+          attack: Number(rng.range(0.010, 0.026).toFixed(3)),
+          decay: Number(rng.range(0.45, 1.05).toFixed(2)),
+          sustain: Number(rng.range(0.76, 0.90).toFixed(2)),
+          release: Number(rng.range(0.22, 0.60).toFixed(2)),
+          detuneSpread: Number(rng.range(1.0, 2.4).toFixed(1)),
+          voiceSpread: 0,
+        };
       } else if (layer.role === 'drum') {
-        rhythmAlgorithm = rng.pick(drumAlgos);
-        density = rng.range(0.35, 0.78);
+        rhythmAlgorithm = (layer.id === polyTarget) ? 'polymetric' : grooveFamily;
+        density = rng.range(0.42, 0.78);
         if (layer.id === 'kick') {
           drumPatch = {
-            pitch: rng.pick([38, 42, 45, 48]),
-            decay: rng.range(0.4, 0.75),
-            tone: rng.range(0.05, 0.2),
-            drive: rng.range(0.05, 0.22)
+            pitch: rng.pick([41, 44, 46, 48]),
+            decay: Number(rng.range(0.32, 0.62).toFixed(2)),
+            tone: Number(rng.range(0.06, 0.20).toFixed(2)),
+            drive: Number(rng.range(0.06, 0.22).toFixed(2)),
           };
         } else if (layer.id === 'snare') {
+          drumModel = rng.pick(snareModelsByStyle[chosenStyle]);
           drumPatch = {
-            decay: rng.range(0.15, 0.35),
-            tone: rng.range(0.1, 0.3)
+            decay: Number(rng.range(0.12, 0.28).toFixed(2)),
+            tone: Number(rng.range(0.12, 0.28).toFixed(2)),
           };
+        } else if (layer.id === 'hihat') {
+          drumModel = rng.pick(hatModelsByStyle[chosenStyle]);
+        } else if (layer.id === 'perc') {
+          drumModel = rng.pick(percModelsByStyle[chosenStyle]);
         }
       }
 
       let muted = layer.muted;
       if (layer.role === 'drum') {
-        if (chosenStyle === 'ambient' && rng.chance(0.20)) muted = true;
-        else if (layer.muted && rng.chance(0.70)) muted = false;
+        if (chosenStyle === 'ambient' && rng.chance(0.18)) muted = true;
+        else if (layer.muted && rng.chance(0.75)) muted = false;
       }
 
-      const isChords = layer.role === 'chords' && !layer.locked;
-      const chordPattern: ChordPattern | undefined = isChords ? rng.pick([...CHORD_PATTERNS]) : layer.settings.chordPattern;
-      const chordPace: ChordPace | undefined = isChords ? rng.pick([...CHORD_PACES]) : layer.settings.chordPace;
-      const secTimbres: Timbre[] = ['shimmer', 'air', 'solina', 'glass', 'celeste', 'strings', 'wash'];
-      const secondaryTimbre: Timbre | undefined = isChords ? rng.pick(secTimbres.filter(t => t !== timbre)) : layer.settings.secondaryTimbre;
-      const secondaryPattern: ChordPattern | undefined = isChords ? rng.pick(['wave', 'pad', 'broken', 'pulse', 'cluster'] as ChordPattern[]) : layer.settings.secondaryPattern;
+      const nextSettings: LayerSettings = {
+        ...layer.settings,
+        timbre,
+        density: clamp(density, layer.settings.mutationDensityMin ?? 0.1, layer.settings.mutationDensityMax ?? 1),
+        rhythmAlgorithm,
+        ...(audioPatch !== undefined ? { audioPatch } : {}),
+        ...(bassStyle ? { bassStyle } : {}),
+        ...(melodyStyle ? { melodyStyle } : {}),
+        ...(droneStyle ? { droneStyle } : {}),
+        ...(chordPattern ? { chordPattern } : {}),
+        ...(chordPace ? { chordPace } : {}),
+        ...(secondaryEnabled !== undefined ? { secondaryEnabled } : {}),
+        ...(secondaryTimbre ? { secondaryTimbre } : {}),
+        ...(secondaryPattern ? { secondaryPattern } : {}),
+        ...(secondaryVolume !== undefined ? { secondaryVolume } : {}),
+        ...(drumModel ? { drumModel } : {}),
+        ...(drumPatch ? { drumPatch } : {}),
+      };
+      delete nextSettings.instrumentPresetId;
 
       return {
         ...layer,
         muted,
-        settings: {
-          ...layer.settings,
-          timbre,
-          density: clamp(density, layer.settings.mutationDensityMin ?? 0.1, layer.settings.mutationDensityMax ?? 1),
-          rhythmAlgorithm,
-          ...(chordPattern ? { chordPattern } : {}),
-          ...(chordPace ? { chordPace } : {}),
-          ...(isChords ? { secondaryEnabled: true, secondaryTimbre, secondaryPattern, secondaryVolume: Number(rng.range(0.42, 0.68).toFixed(2)) } : {}),
-          ...(drumPatch ? { drumPatch } : {})
-        }
+        settings: nextSettings,
       };
     });
 
+    notes.push(`${grooveFamily}`);
     if (chordPick) notes.push(`Chords: ${chordPick}`);
-    const chordL = this.state.layers.find(l => l.role === 'chords');
-    if (chordL?.settings.chordPattern) notes.push(`Muster: ${chordL.settings.chordPattern}`);
     if (melodyPick) notes.push(`Melody: ${melodyPick}`);
 
     // 6. Atmosphere Settings (silent by default so preset switches never trigger white/pink noise bursts)
-    const atmoKinds: AtmosphereKind[] = ['air', 'rain', 'tape', 'vinyl'];
+    const atmoKinds: AtmosphereKind[] = chosenStyle === 'lofi' ? ['rain', 'vinyl', 'tape'] : ['air', 'tape', 'rain'];
     const chosenAtmoKind = rng.pick(atmoKinds);
     this.state.atmosphere = {
       kind: chosenAtmoKind,
@@ -1539,22 +1816,36 @@ export class JamEngine {
       movement: Number(rng.range(0.35, 0.55).toFixed(2)),
     };
 
-    // 7. Dynamic FX Chain & Routing
-    const chainModes: EffectChainMode[] = ['parallel', 'delay-into-reverb', 'reverb-into-delay'];
+    // 7. Dynamic FX Chain & Routing (style-coherent)
+    const chainModes: EffectChainMode[] = chosenStyle === 'lofi'
+      ? ['parallel', 'delay-into-reverb']
+      : ['parallel', 'delay-into-reverb', 'reverb-into-delay'];
     if (this.state.effectChain) {
       this.state.effectChain.mode = rng.pick(chainModes);
     }
-    this.state.effectsPatch = {
-      reverbSize: Number(rng.range(0.70, 0.95).toFixed(2)),
-      reverbDecay: Number(rng.range(4.0, 8.5).toFixed(1)),
-      reverbMix: Number(rng.range(0.30, 0.52).toFixed(2)),
-      reverbDamping: Number(rng.range(0.35, 0.60).toFixed(2)),
-      delayTime: Number(rng.range(0.28, 0.55).toFixed(2)),
-      delayFeedback: Number(rng.range(0.35, 0.62).toFixed(2)),
-      delayMix: Number(rng.range(0.20, 0.42).toFixed(2)),
-      delayFlutter: Number(rng.range(0.06, 0.28).toFixed(2)),
-      masterDrive: Number(rng.range(0.06, 0.18).toFixed(2)),
-    };
+    this.state.effectsPatch = chosenStyle === 'lofi'
+      ? {
+          reverbSize: Number(rng.range(0.54, 0.74).toFixed(2)),
+          reverbDecay: Number(rng.range(2.2, 4.2).toFixed(1)),
+          reverbMix: Number(rng.range(0.20, 0.34).toFixed(2)),
+          reverbDamping: Number(rng.range(0.48, 0.66).toFixed(2)),
+          delayTime: Number(rng.range(0.28, 0.50).toFixed(2)),
+          delayFeedback: Number(rng.range(0.28, 0.46).toFixed(2)),
+          delayMix: Number(rng.range(0.14, 0.28).toFixed(2)),
+          delayFlutter: Number(rng.range(0.10, 0.26).toFixed(2)),
+          masterDrive: Number(rng.range(0.08, 0.16).toFixed(2)),
+        }
+      : {
+          reverbSize: Number(rng.range(0.74, 0.94).toFixed(2)),
+          reverbDecay: Number(rng.range(4.2, 8.2).toFixed(1)),
+          reverbMix: Number(rng.range(0.32, 0.50).toFixed(2)),
+          reverbDamping: Number(rng.range(0.38, 0.62).toFixed(2)),
+          delayTime: Number(rng.range(0.28, 0.55).toFixed(2)),
+          delayFeedback: Number(rng.range(0.38, 0.62).toFixed(2)),
+          delayMix: Number(rng.range(0.22, 0.40).toFixed(2)),
+          delayFlutter: Number(rng.range(0.06, 0.22).toFixed(2)),
+          masterDrive: Number(rng.range(0.06, 0.16).toFixed(2)),
+        };
 
     // 8. Smooth audio crossfade for active voices
     if (this.running) {
@@ -2797,7 +3088,7 @@ export class JamEngine {
   async auditionNote(note: number, velocity = 90): Promise<void> {
     if (typeof window === 'undefined') return;
     await this.init(); await this.audio.ctx?.resume(); const layer = this.state.layers.find(l => l.role === 'melody')!;
-    if (!this.auditionSynth) this.auditionSynth = new AmbientSynth(this.audio.ctx!, this.padBus || this.rack!.inputNode, 3, 3, new PRNG(streamSeed(this.state.seed, 'audition')));
+    if (!this.auditionSynth) this.auditionSynth = new AmbientSynth(this.audio.ctx!, this.mixConsole?.melodyInput || this.rack!.inputNode, 3, 3, new PRNG(streamSeed(this.state.seed, 'audition')));
     this.auditionSynth.triggerNote(this.audio.getTime() + 0.005, Math.round(clamp(note, 0, 127)), velocity, 0.7, ambientPatch(layer, this.state), 0.75);
   }
   private snapshot(detachedClip: boolean): JamSession {
@@ -2927,6 +3218,12 @@ export function validateSession(raw: JamSession): JamSession {
     ...(sanitizedFlow ? { flow: sanitizedFlow } : {}),
     ...(raw.pump !== undefined ? { pump: clamp(Number(raw.pump), 0, 1) } : base.pump !== undefined ? { pump: base.pump } : {}),
     ...(raw.ensemble !== undefined ? { ensemble: clamp(Number(raw.ensemble), 0, 1) } : base.ensemble !== undefined ? { ensemble: base.ensemble } : {}),
+    ensembleGlue: raw.ensembleGlue !== undefined && Number.isFinite(Number(raw.ensembleGlue))
+      ? clamp(Number(raw.ensembleGlue), 0, 1)
+      : (base.ensembleGlue !== undefined ? clamp(base.ensembleGlue, 0, 1) : 0.78),
+    mixClarity: raw.mixClarity !== undefined && Number.isFinite(Number(raw.mixClarity))
+      ? clamp(Number(raw.mixClarity), 0, 1)
+      : (base.mixClarity !== undefined ? clamp(base.mixClarity, 0, 1) : 0.75),
     ...(Array.isArray(raw.progressions) ? {
       progressions: raw.progressions
         .filter((p): p is number[] => Array.isArray(p) && p.length > 0)

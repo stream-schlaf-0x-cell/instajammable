@@ -31,6 +31,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.85,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'triangle',
         osc2Wave: 'sawtooth',
         osc3Wave: 'sine',
@@ -59,6 +60,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.75,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sine',
@@ -87,6 +89,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.75,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'sine',
         osc2Wave: 'sine',
         osc3Wave: 'triangle',
@@ -115,6 +118,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.78,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'triangle',
         osc2Wave: 'sine',
         osc3Wave: 'sine',
@@ -143,6 +147,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.70,
       rhythmAlgorithm: 'euclidean',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'triangle',
@@ -170,6 +175,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.80,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'triangle',
@@ -197,6 +203,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.68,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'triangle',
         osc2Wave: 'sawtooth',
         osc3Wave: 'sine',
@@ -225,6 +232,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.82,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'triangle',
         osc2Wave: 'sine',
         osc3Wave: 'triangle',
@@ -251,6 +259,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.65,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sawtooth',
@@ -277,6 +286,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.55,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'triangle',
@@ -304,6 +314,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.75,
       rhythmAlgorithm: 'euclidean',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'triangle',
         osc2Wave: 'sawtooth',
         osc3Wave: 'sine',
@@ -329,6 +340,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       density: 0.45,
       rhythmAlgorithm: 'composed',
       audioPatch: {
+        voiceEngine: 'pureSubMono',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sine',
@@ -705,6 +717,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'wave',
       density: 0.82,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'triangle',
@@ -742,6 +755,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'cluster',
       density: 0.80,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sawtooth',
@@ -779,6 +793,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'wave',
       density: 0.86,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'sine',
@@ -816,6 +831,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'broken',
       density: 0.84,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sawtooth',
         osc2Wave: 'triangle',
         osc3Wave: 'sawtooth',
@@ -853,6 +869,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'broken',
       density: 0.84,
       audioPatch: {
+        voiceEngine: 'feltKeys',
         osc1Wave: 'triangle',
         osc2Wave: 'sine',
         osc3Wave: 'sine',
@@ -890,6 +907,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'pad',
       density: 0.85,
       audioPatch: {
+        voiceEngine: 'fmTine',
         osc1Wave: 'triangle',
         osc2Wave: 'sine',
         osc3Wave: 'triangle',
@@ -927,6 +945,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'pad',
       density: 0.80,
       audioPatch: {
+        voiceEngine: 'feltKeys',
         osc1Wave: 'triangle',
         osc2Wave: 'sine',
         osc3Wave: 'triangle',
@@ -964,6 +983,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'wave',
       density: 0.78,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'triangle',
@@ -1001,6 +1021,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'pad',
       density: 0.82,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'triangle',
@@ -1038,6 +1059,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'broken',
       density: 0.80,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sine',
         osc2Wave: 'sawtooth',
         osc3Wave: 'sawtooth',
@@ -1075,6 +1097,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'wave',
       density: 0.76,
       audioPatch: {
+        voiceEngine: 'feltKeys',
         osc1Wave: 'triangle',
         osc2Wave: 'sine',
         osc3Wave: 'sine',
@@ -1112,6 +1135,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       secondaryPattern: 'wave',
       density: 0.75,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'triangle',
@@ -1146,6 +1170,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       timbre: 'celeste',
       density: 0.38,
       audioPatch: {
+        voiceEngine: 'fmTine',
         osc1Wave: 'triangle',
         osc2Wave: 'sine',
         osc3Wave: 'triangle',
@@ -1176,6 +1201,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       timbre: 'glass',
       density: 0.42,
       audioPatch: {
+        voiceEngine: 'fmTine',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sine',
@@ -1206,6 +1232,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       timbre: 'air',
       density: 0.32,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'triangle',
         osc2Wave: 'sine',
         osc3Wave: 'sawtooth',
@@ -1236,6 +1263,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       timbre: 'bell',
       density: 0.35,
       audioPatch: {
+        voiceEngine: 'fmTine',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sine',
@@ -1266,6 +1294,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       timbre: 'shimmer',
       density: 0.28,
       audioPatch: {
+        voiceEngine: 'fmTine',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sawtooth',
@@ -1296,6 +1325,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       timbre: 'keys',
       density: 0.36,
       audioPatch: {
+        voiceEngine: 'feltKeys',
         osc1Wave: 'triangle',
         osc2Wave: 'sine',
         osc3Wave: 'sine',
@@ -1326,6 +1356,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       timbre: 'warm',
       density: 0.48,
       audioPatch: {
+        voiceEngine: 'pluckedMallet',
         osc1Wave: 'sawtooth',
         osc2Wave: 'triangle',
         osc3Wave: 'sawtooth',
@@ -1361,6 +1392,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       ambientAlgorithm: 'harmonicDrone',
       density: 0.95,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sawtooth',
         osc2Wave: 'triangle',
         osc3Wave: 'sine',
@@ -1392,6 +1424,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       ambientAlgorithm: 'harmonicDrone',
       density: 0.96,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'triangle',
@@ -1423,6 +1456,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       ambientAlgorithm: 'granularDrift',
       density: 0.88,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sawtooth',
@@ -1454,6 +1488,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       ambientAlgorithm: 'granularDrift',
       density: 0.90,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sine',
@@ -1485,6 +1520,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       ambientAlgorithm: 'harmonicDrone',
       density: 0.88,
       audioPatch: {
+        voiceEngine: 'bowedFormant',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'triangle',
@@ -1516,6 +1552,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       ambientAlgorithm: 'harmonicDrone',
       density: 0.90,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sawtooth',
         osc2Wave: 'sawtooth',
         osc3Wave: 'sawtooth',
@@ -1547,6 +1584,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       ambientAlgorithm: 'granularDrift',
       density: 0.82,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sine',
         osc2Wave: 'triangle',
         osc3Wave: 'sine',
@@ -1578,6 +1616,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
       ambientAlgorithm: 'harmonicDrone',
       density: 0.92,
       audioPatch: {
+        voiceEngine: 'analogEnsemble',
         osc1Wave: 'sine',
         osc2Wave: 'sawtooth',
         osc3Wave: 'triangle',

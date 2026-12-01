@@ -187,6 +187,10 @@ export interface JamSession {
   pump?: number;
   /** Solina/BBD stereo ensemble chorus amount for pads & drone, 0..1. */
   ensemble?: number;
+  /** Hierarchical MusicalConductor cohesion (0..1, default 0.78): interlocking groove pocket, complementary density, register separation, b9 consonance guard & next-chord anticipation. */
+  ensembleGlue?: number;
+  /** Studio mix bus clarity (0..1, default 0.75): bus EQ carving, kick-to-bass pocket ducking & dry/wet send separation. */
+  mixClarity?: number;
   /** Per-scene harmonic progressions (0-based scale degrees, 4 or 8 chords). */
   progressions?: number[][];
   /** Per-scene chord voicing family. */

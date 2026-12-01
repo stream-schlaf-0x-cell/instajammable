@@ -523,6 +523,338 @@ export function ChordBarStepMeter({
   );
 }
 
+export const DEFAULT_ENSEMBLE_GLUE = 0.78;
+export const DEFAULT_MIX_CLARITY = 0.75;
+
+export function getStudioIntelligenceMeta(min: boolean) {
+  return {
+    ensembleGlue: {
+      label: min ? 'Ensemble Glue' : 'Ensemble-Intelligenz',
+      tooltip: min
+        ? 'Ensemble Glue (0–100%): Controls harmonic consonance (b9 guard), chord/melody breathing, bass-kick pocket lock, percussion hocketing, and next-chord approach notes. Double-click to reset.'
+        : 'Ensemble-Intelligenz (0–100 %): Steuert harmonische Konsonanz (b9-Schutz), Akkord-/Melodie-Atmung, Bass-Kick-Pocket-Lock, Percussion-Hocketing und Übergangsnoten zum nächsten Akkord. Doppelklick = Standard.',
+      defaultValue: DEFAULT_ENSEMBLE_GLUE,
+    },
+    mixClarity: {
+      label: min ? 'Mix Clarity' : 'Studio-Klarheit',
+      tooltip: min
+        ? 'Mix Clarity (0–100%): Controls 5-bus EQ carving, kick-to-bass pocket ducking, dry/wet stem separation, and presence sheen. Double-click to reset.'
+        : 'Studio-Klarheit (0–100 %): Steuert 5-Bus-EQ-Carving, Kick-zu-Bass-Pocket-Ducking, Dry/Wet-Stem-Trennung und Präsenz-Glanz. Doppelklick = Standard.',
+      defaultValue: DEFAULT_MIX_CLARITY,
+    },
+  };
+}
+
+export function StudioIntelligenceControls({
+  session,
+  edition,
+  variant = 'card',
+  hideMixClarity = false,
+}: {
+  session: JamSession;
+  edition: UiEdition;
+  variant?: 'card' | 'bar';
+  hideMixClarity?: boolean;
+}) {
+  const min = edition === 'minimal';
+  const meta = getStudioIntelligenceMeta(min);
+  const ensembleGlue = session.ensembleGlue ?? DEFAULT_ENSEMBLE_GLUE;
+  const mixClarity = session.mixClarity ?? DEFAULT_MIX_CLARITY;
+
+  if (variant === 'bar') {
+    return (
+      <div
+        className="studio-intel-bar-group"
+        role="group"
+        aria-label={min ? 'Studio Intelligence & Mix Controls' : 'Studio-Intelligenz & Mix-Steuerung'}
+        onClick={e => e.stopPropagation()}
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '6px 10px',
+          minWidth: 0,
+          flex: hideMixClarity ? '0 1 260px' : '1.35 1 380px',
+        }}
+      >
+        <label
+          className="studio-intel-bar-item"
+          title={meta.ensembleGlue.tooltip}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '7px',
+            flex: '1 1 200px',
+            minWidth: 0,
+            padding: '3px 9px',
+            borderRadius: '5px',
+            background: 'var(--surface-inset, #131a1b)',
+            border: '1px solid var(--line, #2e3b3b)',
+            minHeight: '32px',
+            cursor: 'pointer',
+          }}
+        >
+          <Sparkles size={12} style={{ color: 'var(--amber)', flexShrink: 0 }} aria-hidden="true" />
+          <span
+            style={{
+              fontSize: '11px',
+              fontWeight: 600,
+              letterSpacing: '0.02em',
+              color: 'var(--muted)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              minWidth: 0,
+            }}
+          >
+            {meta.ensembleGlue.label}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={ensembleGlue}
+            aria-label={meta.ensembleGlue.label}
+            aria-valuetext={`${Math.round(ensembleGlue * 100)}%`}
+            style={{ flex: '1 1 56px', minWidth: '48px', height: '24px' }}
+            onChange={e => engine.setEnsembleGlue(Number(e.target.value))}
+            onDoubleClick={() => engine.setEnsembleGlue(DEFAULT_ENSEMBLE_GLUE)}
+          />
+          <output
+            style={{
+              fontFamily: 'var(--mono)',
+              fontSize: '11.5px',
+              fontWeight: 600,
+              color: 'var(--text)',
+              minWidth: '32px',
+              textAlign: 'right',
+              flexShrink: 0,
+            }}
+          >
+            {Math.round(ensembleGlue * 100)}%
+          </output>
+        </label>
+
+        {!hideMixClarity && (
+          <label
+            className="studio-intel-bar-item"
+            title={meta.mixClarity.tooltip}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '7px',
+              flex: '1 1 185px',
+              minWidth: 0,
+              padding: '3px 9px',
+              borderRadius: '5px',
+              background: 'var(--surface-inset, #131a1b)',
+              border: '1px solid var(--line, #2e3b3b)',
+              minHeight: '32px',
+              cursor: 'pointer',
+            }}
+          >
+            <SlidersHorizontal size={12} style={{ color: 'var(--amber)', flexShrink: 0 }} aria-hidden="true" />
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 600,
+                letterSpacing: '0.02em',
+                color: 'var(--muted)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                minWidth: 0,
+              }}
+            >
+              {meta.mixClarity.label}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={mixClarity}
+              aria-label={meta.mixClarity.label}
+              aria-valuetext={`${Math.round(mixClarity * 100)}%`}
+              style={{ flex: '1 1 56px', minWidth: '48px', height: '24px' }}
+              onChange={e => engine.setMixClarity(Number(e.target.value))}
+              onDoubleClick={() => engine.setMixClarity(DEFAULT_MIX_CLARITY)}
+            />
+            <output
+              style={{
+                fontFamily: 'var(--mono)',
+                fontSize: '11.5px',
+                fontWeight: 600,
+                color: 'var(--text)',
+                minWidth: '32px',
+                textAlign: 'right',
+                flexShrink: 0,
+              }}
+            >
+              {Math.round(mixClarity * 100)}%
+            </output>
+          </label>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="studio-intel-card-row"
+      role="group"
+      aria-label={min ? 'Studio Intelligence & Mix Controls' : 'Studio-Intelligenz & Mix-Steuerung'}
+      onClick={e => e.stopPropagation()}
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '10px',
+        minWidth: 0,
+        marginTop: '10px',
+      }}
+    >
+      <label
+        className="studio-intel-tile"
+        title={meta.ensembleGlue.tooltip}
+        style={{
+          flex: '1 1 170px',
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px',
+          padding: '7px 10px',
+          borderRadius: '7px',
+          background: 'var(--surface-inset, #131a1b)',
+          border: '1px solid var(--line, #2e3b3b)',
+          cursor: 'pointer',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            minWidth: 0,
+            fontSize: '11px',
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              fontWeight: 500,
+              color: 'var(--text, #f1ebd8)',
+            }}
+          >
+            <Sparkles size={11} style={{ color: 'var(--amber)', flexShrink: 0 }} aria-hidden="true" />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta.ensembleGlue.label}</span>
+          </span>
+          <output
+            style={{
+              fontFamily: 'var(--mono)',
+              fontSize: '11px',
+              fontWeight: 600,
+              color: 'var(--amber)',
+              flexShrink: 0,
+            }}
+          >
+            {Math.round(ensembleGlue * 100)}%
+          </output>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={ensembleGlue}
+          aria-label={meta.ensembleGlue.label}
+          aria-valuetext={`${Math.round(ensembleGlue * 100)}%`}
+          style={{ width: '100%', minWidth: 0 }}
+          onChange={e => engine.setEnsembleGlue(Number(e.target.value))}
+          onDoubleClick={() => engine.setEnsembleGlue(DEFAULT_ENSEMBLE_GLUE)}
+        />
+      </label>
+
+      {!hideMixClarity && (
+        <label
+          className="studio-intel-tile"
+          title={meta.mixClarity.tooltip}
+          style={{
+            flex: '1 1 170px',
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '4px',
+            padding: '7px 10px',
+            borderRadius: '7px',
+            background: 'var(--surface-inset, #131a1b)',
+            border: '1px solid var(--line, #2e3b3b)',
+            cursor: 'pointer',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              minWidth: 0,
+              fontSize: '11px',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontWeight: 500,
+                color: 'var(--text, #f1ebd8)',
+              }}
+            >
+              <SlidersHorizontal size={11} style={{ color: 'var(--amber)', flexShrink: 0 }} aria-hidden="true" />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta.mixClarity.label}</span>
+            </span>
+            <output
+              style={{
+                fontFamily: 'var(--mono)',
+                fontSize: '11px',
+                fontWeight: 600,
+                color: 'var(--amber)',
+                flexShrink: 0,
+              }}
+            >
+              {Math.round(mixClarity * 100)}%
+            </output>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={mixClarity}
+            aria-label={meta.mixClarity.label}
+            aria-valuetext={`${Math.round(mixClarity * 100)}%`}
+            style={{ width: '100%', minWidth: 0 }}
+            onChange={e => engine.setMixClarity(Number(e.target.value))}
+            onDoubleClick={() => engine.setMixClarity(DEFAULT_MIX_CLARITY)}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export function HarmonyHeroCard({
   session,
   position,
@@ -680,6 +1012,8 @@ export function HarmonyHeroCard({
           />
         </label>
       </div>
+
+      <StudioIntelligenceControls session={session} edition={edition} variant="card" />
     </section>
   );
 }

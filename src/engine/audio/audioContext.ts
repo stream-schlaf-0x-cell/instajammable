@@ -80,17 +80,17 @@ export class MasterAudio {
       this.preDriveGain = this.ctx.createGain();
       this.preDriveGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
 
-      // Transparent Bus Glue Compressor (8ms attack catches stacked transients cleanly)
+      // Transparent Bus Glue Compressor (15ms attack lets transients breathe without sub-bass pumping mids/highs)
       this.glueComp = this.ctx.createDynamicsCompressor();
-      this.glueComp.threshold.setValueAtTime(-16.0, this.ctx.currentTime);
-      this.glueComp.knee.setValueAtTime(8.0, this.ctx.currentTime);
-      this.glueComp.ratio.setValueAtTime(2.4, this.ctx.currentTime);
-      this.glueComp.attack.setValueAtTime(0.008, this.ctx.currentTime);
-      this.glueComp.release.setValueAtTime(0.20, this.ctx.currentTime);
+      this.glueComp.threshold.setValueAtTime(-10.5, this.ctx.currentTime);
+      this.glueComp.knee.setValueAtTime(10.0, this.ctx.currentTime);
+      this.glueComp.ratio.setValueAtTime(1.8, this.ctx.currentTime);
+      this.glueComp.attack.setValueAtTime(0.015, this.ctx.currentTime);
+      this.glueComp.release.setValueAtTime(0.18, this.ctx.currentTime);
 
       // Gentle Makeup Gain before wide-headroom analog saturator
       this.makeupGain = this.ctx.createGain();
-      this.makeupGain.gain.setValueAtTime(1.42, this.ctx.currentTime);
+      this.makeupGain.gain.setValueAtTime(1.22, this.ctx.currentTime);
 
       // Pre-attenuate by 1/4 before WaveShaper so [-4.0, +4.0] maps inside [-1, +1] with zero flat-clipping
       this.shaperPreGain = this.ctx.createGain();
@@ -103,11 +103,11 @@ export class MasterAudio {
 
       // Transparent Peak Mastering Limiter
       this.masterLimiter = this.ctx.createDynamicsCompressor();
-      this.masterLimiter.threshold.setValueAtTime(-2.2, this.ctx.currentTime);
-      this.masterLimiter.knee.setValueAtTime(1.5, this.ctx.currentTime);
-      this.masterLimiter.ratio.setValueAtTime(16.0, this.ctx.currentTime);
-      this.masterLimiter.attack.setValueAtTime(0.0015, this.ctx.currentTime);
-      this.masterLimiter.release.setValueAtTime(0.12, this.ctx.currentTime);
+      this.masterLimiter.threshold.setValueAtTime(-1.8, this.ctx.currentTime);
+      this.masterLimiter.knee.setValueAtTime(2.0, this.ctx.currentTime);
+      this.masterLimiter.ratio.setValueAtTime(12.0, this.ctx.currentTime);
+      this.masterLimiter.attack.setValueAtTime(0.002, this.ctx.currentTime);
+      this.masterLimiter.release.setValueAtTime(0.10, this.ctx.currentTime);
 
       // Post-limiter user Volume fader so output gain never drives saturation into clipping
       this.outputGain = this.ctx.createGain();

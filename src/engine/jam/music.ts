@@ -28,20 +28,72 @@ export function fitNote(note: number, min: number, max: number): number {
   return Math.round(clamp(fitted, min, max));
 }
 export function voiceLead(pitches: number[], previous: number[], min: number, max: number): number[] {
-  const candidates = pitches.map(p => { const notes: number[] = []; for (let n = p - 48; n <= p + 48; n += 12) if (n >= min && n <= max) notes.push(n); return notes; });
-  const allowed = [...new Set(candidates.flat())]; if (!allowed.length) return [];
+  const candidates = pitches.map(p => {
+    const notes: number[] = [];
+    for (let n = p - 48; n <= p + 48; n += 12) if (n >= min && n <= max) notes.push(n);
+    return notes;
+  });
+  const allowed = [...new Set(candidates.flat())];
+  if (!allowed.length) return [];
   for (let i = 0; i < candidates.length; i++) if (!candidates[i].length) candidates[i] = allowed;
-  let best: number[] = []; let bestCost = Infinity;
+
+  const hasPrev = previous.length > 0;
+  const prevSorted = hasPrev ? [...previous].sort((a, b) => a - b) : [];
+  const prevSet = new Set(prevSorted);
+  const prevPcSet = new Set(prevSorted.map(n => ((n % 12) + 12) % 12));
+  const prevTop = hasPrev ? prevSorted[prevSorted.length - 1] : null;
+  const prevCenter = hasPrev
+    ? prevSorted.reduce((sum, n) => sum + n, 0) / prevSorted.length
+    : (min + max) * 0.5;
+
+  const prunedCandidates = candidates.map(list =>
+    list.length <= 4
+      ? list
+      : [...list].sort((a, b) => Math.abs(a - prevCenter) - Math.abs(b - prevCenter)).slice(0, 4),
+  );
+
+  let best: number[] = [];
+  let bestCost = Infinity;
   const search = (chosen: number[], index: number) => {
-    if (index === candidates.length) {
-      const ordered = [...chosen].sort((a, b) => a - b); if (new Set(ordered).size !== ordered.length) return;
-      const span = ordered.at(-1)! - ordered[0]; let cost = span < 7 ? 25 : span > 24 ? (span - 24) * 2 : 0;
-      ordered.forEach((n, i) => { cost += Math.abs(n - (previous[i] ?? (min + 4 + i * 5))); });
-      if (cost < bestCost) { bestCost = cost; best = ordered; } return;
+    if (index === prunedCandidates.length) {
+      const ordered = [...chosen].sort((a, b) => a - b);
+      for (let i = 1; i < ordered.length; i++) if (ordered[i] === ordered[i - 1]) return;
+      const span = ordered[ordered.length - 1] - ordered[0];
+      let cost = span < 7 ? 25 : span > 24 ? (span - 24) * 2 : 0;
+      if (ordered.length >= 2 && ordered[0] < 55 && ordered[1] - ordered[0] <= 2) {
+        cost += 9;
+      }
+      let sum = 0;
+      for (let i = 0; i < ordered.length; i++) {
+        const n = ordered[i];
+        sum += n;
+        const ref = prevSorted[i] ?? (hasPrev ? prevSorted[prevSorted.length - 1] : min + 4 + i * 5);
+        cost += Math.abs(n - ref);
+        if (hasPrev) {
+          if (prevSet.has(n)) {
+            cost -= prevSorted[i] === n ? 4.2 : 3.2;
+          } else if (prevPcSet.has(((n % 12) + 12) % 12)) {
+            cost -= 0.35;
+          }
+        }
+      }
+      if (hasPrev && prevTop !== null) {
+        const top = ordered[ordered.length - 1];
+        const topJump = Math.abs(top - prevTop);
+        cost += topJump * 0.65 + (topJump > 5 ? (topJump - 5) * 1.4 : 0);
+        const center = sum / ordered.length;
+        cost += Math.abs(center - prevCenter) * 0.2;
+      }
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = ordered;
+      }
+      return;
     }
-    for (const n of candidates[index]) search([...chosen, n], index + 1);
+    for (const n of prunedCandidates[index]) search([...chosen, n], index + 1);
   };
-  search([], 0); return best.length ? best : allowed.sort((a, b) => a - b);
+  search([], 0);
+  return best.length ? best : allowed.sort((a, b) => a - b);
 }
 /** Bars each chord is held. Techno and ambient breathe slowly; lo-fi changes twice as often. Pace can override. */
 export const holdBarsFor = (style: JamSession['style'], pace?: ChordPace): number => {
@@ -220,19 +272,748 @@ function evaluateNewDrumStep(
   return [0, 2, 5, 7, 9, 11, 13, 15].includes(pos) ? { prob: density * 0.68, acc: 0.30 + rng.next() * 0.28 } : { prob: 0, acc: 0 };
 }
 
+export interface DrumSummary {
+  steps: Set<number>;
+  velByPos: Map<number, number>;
+  hash: string;
+}
+
+export interface ChordSummary {
+  chordNotesByStep: Map<number, number[]>;
+  chordPhraseSteps: number;
+  chordCeiling: number | null;
+  chordNotesPerBar: number;
+  hash: string;
+}
+
+/** Shared causal context passed top-down from Tier 1 (drums) -> Tier 2 (pocket/bass) -> Tier 3 (chords) -> Tier 4 (melody). */
+export interface EnsembleContext {
+  glue: number;
+  harmony: Harmony;
+  nextHarmony: Harmony;
+  kickSteps: Set<number>;
+  kickVelByPos: Map<number, number>;
+  snareSteps: Set<number>;
+  snareVelByPos: Map<number, number>;
+  chordNotesByStep: Map<number, number[]>;
+  chordPhraseSteps: number;
+  chordCeiling: number | null;
+  chordNotesPerBar: number;
+  harmonySlotStartStep: number;
+  harmonySlotEndStep: number;
+}
+
+const EMPTY_DRUM_SUMMARY: DrumSummary = {
+  steps: new Set<number>(),
+  velByPos: new Map<number, number>(),
+  hash: 'none',
+};
+
+const EMPTY_CHORD_SUMMARY: ChordSummary = {
+  chordNotesByStep: new Map<number, number[]>(),
+  chordPhraseSteps: 16,
+  chordCeiling: null,
+  chordNotesPerBar: 0,
+  hash: 'none',
+};
+
+const MARKOV_TRANSITIONS: Record<JamSession['style'], ReadonlyArray<ReadonlyArray<readonly [number, number]>>> = {
+  ambient: [
+    [[5, 3.2], [3, 2.8], [2, 2.6], [4, 2.0], [6, 1.8], [1, 0.7]], // from 0
+    [[4, 3.2], [5, 2.4], [3, 2.0], [2, 1.5], [0, 1.2]],           // from 1
+    [[5, 3.4], [3, 2.8], [6, 2.2], [4, 1.8], [0, 1.0]],           // from 2
+    [[4, 3.0], [5, 2.6], [6, 2.4], [2, 1.6], [0, 1.8]],           // from 3
+    [[5, 3.0], [3, 2.6], [2, 2.0], [0, 2.4], [6, 1.4]],           // from 4
+    [[3, 3.2], [4, 2.8], [2, 2.2], [6, 2.4], [0, 1.4]],           // from 5
+    [[5, 3.0], [2, 2.6], [3, 2.4], [4, 2.0], [0, 2.0]],           // from 6
+  ],
+  lofi: [
+    [[3, 3.2], [5, 3.0], [1, 2.6], [2, 2.2], [4, 1.6]],           // from 0
+    [[4, 4.0], [3, 2.0], [5, 1.6], [2, 1.2]],                     // from 1 (ii -> V)
+    [[5, 3.4], [3, 2.8], [1, 2.2], [4, 1.6]],                     // from 2
+    [[4, 3.4], [1, 2.8], [5, 2.2], [2, 1.4]],                     // from 3
+    [[0, 3.2], [5, 2.4], [3, 2.0], [1, 1.6]],                     // from 4
+    [[1, 3.0], [3, 3.0], [4, 2.4], [2, 1.8]],                     // from 5
+    [[2, 3.0], [5, 2.6], [4, 2.2], [3, 1.8]],                     // from 6
+  ],
+  techno: [
+    [[3, 3.2], [5, 3.0], [2, 2.4], [4, 1.8], [6, 1.8]],           // from 0
+    [[0, 3.2], [4, 2.6], [5, 2.2], [3, 1.8]],                     // from 1
+    [[3, 3.0], [5, 2.8], [0, 2.2], [4, 1.8]],                     // from 2
+    [[5, 3.0], [4, 2.6], [0, 2.6], [2, 1.8]],                     // from 3
+    [[0, 3.4], [5, 2.4], [3, 2.2], [2, 1.4]],                     // from 4
+    [[3, 3.2], [4, 2.8], [2, 2.2], [6, 1.8]],                     // from 5
+    [[5, 3.0], [0, 2.8], [3, 2.2], [4, 1.8]],                     // from 6
+  ],
+};
+
+const SEAMLESS_BASS_STYLES = new Set<BassStyle>(['pedal', 'warmGlide', 'infiniteDrone']);
+const POCKET_BASS_STYLES = new Set<BassStyle>(['lofiPocket', 'jazzWalk', 'syncopatedGroove', 'brokenSub', 'dubSubDrop', 'pulse8']);
+const PICKUP_BASS_STYLES = new Set<BassStyle>(['lofiPocket', 'jazzWalk', 'breathingSub', 'syncopatedGroove', 'brokenSub']);
+const STAB_CHORD_PATTERNS = new Set<ChordPattern>(['syncopated', 'offbeatEcho', 'dubStabDelay']);
+
+/** Hierarchical stochastic conductor coordinating groove pocket, harmonic anticipation, register separation & consonance. */
+export class MusicalConductor {
+  /** Modal-functional Markov cadence generator: strong tonic gravity at pos 0, coherent transitions, cadential tension on pos 3. */
+  static generateMarkovProgression(
+    style: JamSession['style'],
+    scaleLen: number,
+    rng: PRNG,
+    phraseNum: number,
+  ): number[] {
+    const safeLen = Math.max(2, scaleLen);
+    const matrix = MARKOV_TRANSITIONS[style] || MARKOV_TRANSITIONS.ambient;
+    const cadenceSet = safeLen >= 7 ? new Set([3, 4, 5, 6]) : new Set([safeLen - 1, Math.max(1, safeLen - 2), Math.max(1, safeLen - 3)]);
+    const progression: number[] = [];
+
+    // Pos 0: strong tonic gravity back to degree 0 at phrase start
+    const openDeg = phraseNum > 0 && rng.chance(0.18)
+      ? (rng.chance(0.6) ? 5 : 2) % safeLen
+      : 0;
+    progression.push(openDeg);
+
+    for (let pos = 1; pos < 4; pos++) {
+      const prev = progression[pos - 1];
+      const rawRow = matrix[prev % matrix.length] || matrix[0];
+      const isCadence = pos === 3;
+      const weighted: Array<{ deg: number; weight: number }> = [];
+      const seen = new Set<number>();
+
+      for (const [rawDeg, baseWeight] of rawRow) {
+        const deg = ((rawDeg % safeLen) + safeLen) % safeLen;
+        if (deg === prev || seen.has(deg)) continue;
+        if (isCadence && !cadenceSet.has(deg)) continue;
+        seen.add(deg);
+        let weight = baseWeight;
+        if (isCadence) {
+          weight *= deg === 4 || deg === 3 ? 1.5 : 1.15;
+        }
+        weighted.push({ deg, weight });
+      }
+      // Guarantee cadence tension degrees are always reachable on pos 3
+      if (isCadence) {
+        for (const cDeg of cadenceSet) {
+          const norm = ((cDeg % safeLen) + safeLen) % safeLen;
+          if (norm !== prev && !seen.has(norm)) {
+            seen.add(norm);
+            weighted.push({ deg: norm, weight: 1.4 });
+          }
+        }
+      }
+      if (!weighted.length) {
+        progression.push((prev + 1) % safeLen);
+        continue;
+      }
+      const total = weighted.reduce((sum, item) => sum + item.weight, 0);
+      let pick = rng.next() * total;
+      let chosen = weighted[0].deg;
+      for (const item of weighted) {
+        pick -= item.weight;
+        if (pick <= 0) {
+          chosen = item.deg;
+          break;
+        }
+      }
+      progression.push(chosen);
+    }
+    return progression;
+  }
+
+  static summarizeDrumPlan(notes: ReadonlyArray<{ step: number; velocity: number }>): DrumSummary {
+    if (!notes.length) return EMPTY_DRUM_SUMMARY;
+    const steps = new Set<number>();
+    const velByPos = new Map<number, number>();
+    for (const n of notes) {
+      const pos = ((n.step % 16) + 16) % 16;
+      steps.add(pos);
+      const prev = velByPos.get(pos) ?? 0;
+      if (n.velocity > prev) velByPos.set(pos, n.velocity);
+    }
+    const parts = [...steps].sort((a, b) => a - b).map(pos => `${pos}:${Math.round((velByPos.get(pos) ?? 0) / 16)}`);
+    return { steps, velByPos, hash: parts.join(',') };
+  }
+
+  static summarizeFrozenDrum(notes: ReadonlyArray<ClipNote>): DrumSummary {
+    if (!notes.length) return EMPTY_DRUM_SUMMARY;
+    return MusicalConductor.summarizeDrumPlan(
+      notes.map(n => ({ step: Math.round(n.startBeat * 4), velocity: n.velocity })),
+    );
+  }
+
+  static summarizeChordPlan(
+    notes: ReadonlyArray<PlannedNote & { step: number }>,
+    phraseBars: number,
+    harmony: Harmony,
+    chordTexture?: string,
+  ): ChordSummary {
+    if (!notes.length) return EMPTY_CHORD_SUMMARY;
+    const chordPhraseSteps = Math.max(16, phraseBars * 16);
+    const chordNotesByStep = new Map<number, number[]>();
+    const harmonyTop = harmony.notes.length ? Math.max(...harmony.notes) : 72;
+    const hasHighTexture = chordTexture === 'shimmer' || chordTexture === 'octave';
+
+    let layerACount = 0;
+    let chordCeiling: number | null = null;
+    let fallbackCeiling: number | null = null;
+    const layerAPitchSet = new Set<number>();
+
+    for (const cn of notes) {
+      const startStep = Math.max(0, Math.min(chordPhraseSteps - 1, cn.step));
+      const spanSteps = Math.max(1, Math.ceil(cn.durationBeats * 4));
+      const endStep = Math.min(chordPhraseSteps, startStep + spanSteps);
+      for (let t = startStep; t < endStep; t++) {
+        let bucket = chordNotesByStep.get(t);
+        if (!bucket) {
+          bucket = [];
+          chordNotesByStep.set(t, bucket);
+        }
+        if (!bucket.includes(cn.note)) bucket.push(cn.note);
+      }
+      if (!cn.subLayer) {
+        if (fallbackCeiling === null || cn.note > fallbackCeiling) fallbackCeiling = cn.note;
+        const isTextureCompanion = hasHighTexture && cn.step % 16 === 0 && cn.velocity <= 62 && cn.note > harmonyTop + 11;
+        if (!isTextureCompanion) {
+          layerACount++;
+          layerAPitchSet.add(cn.note);
+          if (chordCeiling === null || cn.note > chordCeiling) chordCeiling = cn.note;
+        }
+      }
+    }
+
+    if (chordCeiling === null) chordCeiling = fallbackCeiling;
+    const chordNotesPerBar = layerACount / Math.max(1, phraseBars);
+    const densityBucket = chordNotesPerBar >= 10 ? 'B' : chordNotesPerBar >= 5 ? 'M' : 'C';
+    const pitchSig = [...layerAPitchSet].sort((a, b) => a - b).join(',');
+    const hash = `${chordCeiling ?? 'x'}:${densityBucket}:${Math.round(chordNotesPerBar * 2)}:${pitchSig}`;
+    return { chordNotesByStep, chordPhraseSteps, chordCeiling, chordNotesPerBar, hash };
+  }
+
+  static summarizeFrozenChords(notes: ReadonlyArray<ClipNote>): ChordSummary {
+    if (!notes.length) return EMPTY_CHORD_SUMMARY;
+    const mapped = notes.map(n => ({
+      step: Math.max(0, Math.round(n.startBeat * 4) % 64),
+      layerId: n.layerId,
+      note: n.note,
+      velocity: n.velocity,
+      durationBeats: n.durationBeats,
+      microMs: 0,
+    }));
+    const maxBeat = Math.max(4, ...notes.map(n => n.startBeat + n.durationBeats));
+    const bars = Math.max(1, Math.min(4, Math.ceil(maxBeat / 4)));
+    return MusicalConductor.summarizeChordPlan(mapped, bars, { degree: 0, root: 60, notes: mapped.map(m => m.note), index: 0, name: '' });
+  }
+
+  /** Tier 2: Percussion hocketing / interlocking with kick & snare + tasteful final-bar turnaround. */
+  static conductPerc(
+    notes: Array<PlannedNote & { step: number }>,
+    layer: JamLayer,
+    phraseBars: number,
+    ctx: EnsembleContext,
+    rng: PRNG,
+  ): Array<PlannedNote & { step: number }> {
+    const glue = ctx.glue;
+    if (glue <= 0.15 || !notes.length) return notes;
+    const s = layer.settings;
+    const minVel = Math.max(1, s.velocityMin);
+    const maxVel = Math.min(127, Math.max(minVel, s.velocityMax));
+    const hasDrumRef = ctx.kickSteps.size > 0 || ctx.snareSteps.size > 0;
+
+    const occupiedByBar = new Map<number, Set<number>>();
+    for (const n of notes) {
+      const bar = Math.floor(n.step / 16);
+      let set = occupiedByBar.get(bar);
+      if (!set) { set = new Set(); occupiedByBar.set(bar, set); }
+      set.add(n.step % 16);
+    }
+
+    const findOpenPocket = (bar: number, pos: number, offsets: number[]): number | null => {
+      const barOcc = occupiedByBar.get(bar);
+      for (const off of offsets) {
+        const cand = pos + off;
+        if (cand < 1 || cand > 15) continue;
+        if (!ctx.kickSteps.has(cand) && !ctx.snareSteps.has(cand) && !barOcc?.has(cand)) return cand;
+      }
+      return null;
+    };
+
+    let hasLastBarTurnaround = false;
+    for (const n of notes) {
+      const bar = Math.floor(n.step / 16);
+      const pos = n.step % 16;
+      const isLastBar = bar === phraseBars - 1;
+      let vel = n.velocity;
+
+      if (hasDrumRef && pos !== 0) {
+        const hasKick = ctx.kickSteps.has(pos);
+        const hasSnare = ctx.snareSteps.has(pos);
+        const snareStrong = hasSnare && ((ctx.snareVelByPos.get(pos) ?? 0) >= 62 || pos === 4 || pos === 12);
+        const kickStrong = hasKick && ((ctx.kickVelByPos.get(pos) ?? 0) >= 65 || pos === 0 || pos === 8);
+
+        if (hasKick && hasSnare) {
+          const open = glue >= 0.45 ? findOpenPocket(bar, pos, [2, -2, 1, -1]) : null;
+          if (open !== null) {
+            occupiedByBar.get(bar)?.delete(pos);
+            n.step = bar * 16 + open;
+            occupiedByBar.get(bar)?.add(open);
+            vel = Math.round(vel * (1 - glue * 0.12));
+          } else {
+            vel = Math.round(vel * (1 - glue * 0.35));
+          }
+        } else if (snareStrong) {
+          const open = glue >= 0.65 && bar % 2 === 1 ? findOpenPocket(bar, pos, [2, -1, 1]) : null;
+          if (open !== null) {
+            occupiedByBar.get(bar)?.delete(pos);
+            n.step = bar * 16 + open;
+            occupiedByBar.get(bar)?.add(open);
+            vel = Math.round(vel * (1 - glue * 0.10));
+          } else {
+            vel = Math.round(vel * (1 - glue * 0.35));
+          }
+        } else if (kickStrong && glue >= 0.5) {
+          vel = Math.round(vel * (1 - glue * 0.22));
+        } else if (!hasKick && !hasSnare) {
+          vel = Math.round(vel * (1 + glue * 0.08));
+        }
+      }
+
+      const finalPos = n.step % 16;
+      if (isLastBar && finalPos >= 14) {
+        hasLastBarTurnaround = true;
+        vel = Math.round(vel * (1 + glue * 0.14));
+      }
+      n.velocity = Math.round(clamp(vel, Math.min(minVel, n.velocity), maxVel));
+    }
+
+    if (!hasLastBarTurnaround && phraseBars >= 2 && glue >= 0.55 && s.density > 0.25 && rng.chance(glue * 0.72)) {
+      const lastBar = phraseBars - 1;
+      const barOcc = occupiedByBar.get(lastBar);
+      const turnaroundPos = [15, 14].find(p => !ctx.kickSteps.has(p) && !ctx.snareSteps.has(p) && !barOcc?.has(p));
+      if (turnaroundPos !== undefined) {
+        const refNote = notes[0];
+        notes.push({
+          step: lastBar * 16 + turnaroundPos,
+          layerId: layer.id,
+          note: refNote.note,
+          durationBeats: 0.18,
+          velocity: Math.round(clamp(minVel + (maxVel - minVel) * 0.42, 1, maxVel)),
+          microMs: rng.range(-s.humanizeMs * 0.5, s.humanizeMs * 0.5),
+        });
+      }
+    }
+
+    return notes;
+  }
+
+  /** Tier 2: Dynamic hi-hat pocket velocity shaping around snare hits & offbeat upbeats. */
+  static conductHihat(
+    notes: Array<PlannedNote & { step: number }>,
+    layer: JamLayer,
+    ctx: EnsembleContext,
+  ): Array<PlannedNote & { step: number }> {
+    const glue = ctx.glue;
+    if (glue <= 0.15 || !notes.length || (ctx.kickSteps.size === 0 && ctx.snareSteps.size === 0)) return notes;
+    const s = layer.settings;
+    const minVel = Math.max(1, s.velocityMin);
+    const maxVel = Math.min(127, Math.max(minVel, s.velocityMax));
+
+    for (const n of notes) {
+      const pos = n.step % 16;
+      const snareStrong = ctx.snareSteps.has(pos) && ((ctx.snareVelByPos.get(pos) ?? 0) >= 58 || pos === 4 || pos === 12);
+      let mult = 1;
+      if (snareStrong) {
+        mult = 1 - glue * 0.20;
+      } else if (pos % 4 === 2 && !ctx.kickSteps.has(pos)) {
+        mult = 1 + glue * 0.12;
+      } else if (ctx.kickSteps.has(pos)) {
+        mult = 1 - glue * 0.10;
+      }
+      n.velocity = Math.round(clamp(n.velocity * mult, Math.min(minVel, n.velocity), maxVel));
+    }
+    return notes;
+  }
+
+  /** Tier 2: Bass kick/snare pocket awareness & next-chord diatonic leading-tone anticipation. */
+  static conductBass(
+    notes: Array<PlannedNote & { step: number }>,
+    layer: JamLayer,
+    session: JamSession,
+    bassStyle: BassStyle,
+    phraseBars: number,
+    phraseStartStep: number,
+    ctx: EnsembleContext,
+    fit: (note: number) => number,
+    rng: PRNG,
+  ): Array<PlannedNote & { step: number }> {
+    const glue = ctx.glue;
+    if (glue <= 0.15 || !notes.length || SEAMLESS_BASS_STYLES.has(bassStyle)) return notes;
+    const s = layer.settings;
+    const minVel = Math.max(1, s.velocityMin);
+    const maxVel = Math.min(127, Math.max(minVel, s.velocityMax));
+
+    // 1. Kick/Snare Pocket Awareness on rhythmic pocket styles
+    if (POCKET_BASS_STYLES.has(bassStyle) && (ctx.kickSteps.size > 0 || ctx.snareSteps.size > 0)) {
+      const backbeatSnares = [4, 12].filter(p => ctx.snareSteps.has(p));
+      for (const n of notes) {
+        const pos = n.step % 16;
+        if (pos === 0 && ctx.kickSteps.has(0)) {
+          n.velocity = Math.min(maxVel, Math.round(n.velocity * (1 + glue * 0.08)));
+        } else if (pos !== 0 && ctx.snareSteps.has(pos) && ((ctx.snareVelByPos.get(pos) ?? 0) >= 55 || pos === 4 || pos === 12)) {
+          n.velocity = Math.max(Math.min(minVel, n.velocity), Math.round(n.velocity * (1 - glue * 0.28)));
+          n.durationBeats = Math.min(n.durationBeats, 0.48);
+        }
+        if (bassStyle !== 'dubSubDrop' && glue >= 0.42 && backbeatSnares.length) {
+          for (const snarePos of backbeatSnares) {
+            if (pos < snarePos && pos + n.durationBeats * 4 > snarePos + 0.4) {
+              const crispDur = Math.max(0.35, (snarePos - pos) / 4 - 0.04 * glue);
+              n.durationBeats = Math.min(n.durationBeats, crispDur);
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Next-Chord Diatonic Leading-Tone Anticipation on final bar before a chord change
+    if (glue >= 0.35 && ctx.nextHarmony.root !== ctx.harmony.root) {
+      const nextRootFit = fit(ctx.nextHarmony.root);
+      if (!Number.isFinite(nextRootFit)) return notes;
+
+      const below = fit(scaleNote(session.root, session.scale, ctx.nextHarmony.degree - 1));
+      const above = fit(scaleNote(session.root, session.scale, ctx.nextHarmony.degree + 1));
+      const fifth = fit(scaleNote(session.root, session.scale, ctx.nextHarmony.degree + 4));
+
+      const chooseApproachPitch = (): number => {
+        const belowStep = Number.isFinite(below) && below !== nextRootFit && Math.abs(below - nextRootFit) <= 2;
+        const aboveStep = Number.isFinite(above) && above !== nextRootFit && Math.abs(above - nextRootFit) <= 2;
+        if (belowStep && aboveStep) return rng.chance(0.62) ? below : above;
+        if (belowStep) return below;
+        if (aboveStep) return above;
+        if (Number.isFinite(fifth) && fifth !== nextRootFit) return fifth;
+        if (Number.isFinite(below) && below !== nextRootFit) return below;
+        if (Number.isFinite(above) && above !== nextRootFit) return above;
+        return nextRootFit;
+      };
+
+      for (let bar = 0; bar < phraseBars; bar++) {
+        const globalBarEndStep = phraseStartStep + (bar + 1) * 16;
+        if (globalBarEndStep !== ctx.harmonySlotEndStep) continue;
+
+        const barStart = bar * 16;
+        const barPickups = notes
+          .filter(n => n.step >= barStart + 14 && n.step <= barStart + 15)
+          .sort((a, b) => b.step - a.step);
+
+        if (barPickups.length > 0) {
+          const targetPickup = barPickups[0];
+          const approachPitch = chooseApproachPitch();
+          if (Number.isFinite(approachPitch)) {
+            targetPickup.note = approachPitch;
+          }
+        } else if (PICKUP_BASS_STYLES.has(bassStyle) && glue >= 0.5 && s.density >= 0.3) {
+          const pickupPos = !ctx.snareSteps.has(14) ? 14 : (!ctx.snareSteps.has(15) ? 15 : 14);
+          const pickupStep = barStart + pickupPos;
+          const approachPitch = chooseApproachPitch();
+          if (Number.isFinite(approachPitch)) {
+            // Trim any earlier note in this bar so the anticipation lands cleanly without overlap
+            for (const prev of notes) {
+              if (prev.step >= barStart && prev.step < pickupStep) {
+                const maxBeats = Math.max(0.25, (pickupStep - prev.step) / 4);
+                if (prev.durationBeats > maxBeats) prev.durationBeats = maxBeats;
+              }
+            }
+            notes.push({
+              step: pickupStep,
+              layerId: layer.id,
+              note: approachPitch,
+              durationBeats: pickupPos === 14 ? 0.45 : 0.25,
+              velocity: Math.round(clamp(minVel + (maxVel - minVel) * 0.48, 1, maxVel)),
+              microMs: rng.range(4, Math.min(18, Math.max(6, s.humanizeMs))),
+            });
+          }
+        }
+      }
+    }
+
+    return notes;
+  }
+
+  /** Tier 3: Subtle kick-pocket breathing on non-downbeat rhythmic chord stabs. */
+  static conductChords(
+    notes: Array<PlannedNote & { step: number }>,
+    layer: JamLayer,
+    pattern: ChordPattern | undefined,
+    ctx: EnsembleContext,
+  ): Array<PlannedNote & { step: number }> {
+    const glue = ctx.glue;
+    if (glue <= 0.3 || !notes.length || ctx.kickSteps.size === 0) return notes;
+    if (!pattern || !STAB_CHORD_PATTERNS.has(pattern)) return notes;
+    const s = layer.settings;
+    const minVel = Math.max(1, s.velocityMin);
+    const maxVel = Math.min(127, Math.max(minVel, s.velocityMax));
+
+    for (const n of notes) {
+      if (n.subLayer || n.step === 0) continue;
+      if (ctx.kickSteps.has(n.step % 16)) {
+        n.velocity = Math.round(clamp(n.velocity * (1 - glue * 0.14), Math.min(minVel, n.velocity), maxVel));
+        n.microMs += 4;
+      }
+    }
+    return notes;
+  }
+
+  /** Tier 4: Singing context-aware melody — complementary density, register separation, b9 guard & cadential arcs. */
+  static conductMelody(
+    notes: Array<PlannedNote & { step: number }>,
+    layer: JamLayer,
+    session: JamSession,
+    mStyle: MelodyStyle,
+    hasCustomMotif: boolean,
+    phraseBars: number,
+    phraseStartStep: number,
+    ctx: EnsembleContext,
+    allowedScaleNotes: number[],
+  ): Array<PlannedNote & { step: number }> {
+    if (!notes.length) return notes;
+    if (!allowedScaleNotes.length) return [];
+    const glue = ctx.glue;
+    if (glue <= 0.05) return notes;
+
+    const s = layer.settings;
+    const minVel = Math.max(1, s.velocityMin);
+    const maxVel = Math.min(127, Math.max(minVel, s.velocityMax));
+    const phraseLengthSteps = phraseBars * 16;
+    const isOstinato = mStyle === 'ostinato';
+    const isSequencer = isOstinato || mStyle === 'analogSeq16' || mStyle === 'filterWaveSeq';
+    const harmonyPcs = new Set(ctx.harmony.notes.map(p => ((p % 12) + 12) % 12));
+    const nextHarmonyPcs = new Set(ctx.nextHarmony.notes.map(p => ((p % 12) + 12) % 12));
+    const rootPc = ((ctx.harmony.root % 12) + 12) % 12;
+    const ninthPc = (rootPc + 2) % 12;
+    const scaleIntervals = SCALE_INTERVALS[session.scale] || SCALE_INTERVALS.dorian;
+    const ninthInScale = scaleIntervals.includes(((ninthPc - session.root) % 12 + 12) % 12);
+    const ninthIsConsonant = ninthInScale && ![...harmonyPcs].some(cpc => ((ninthPc - cpc + 12) % 12) === 1);
+
+    const getActiveChordPitches = (localStep: number): number[] => {
+      if (isOstinato || ctx.chordNotesByStep.size === 0) return ctx.harmony.notes;
+      const rel = phraseStartStep + localStep - ctx.harmonySlotStartStep;
+      const cStep = ((rel % ctx.chordPhraseSteps) + ctx.chordPhraseSteps) % ctx.chordPhraseSteps;
+      const active = ctx.chordNotesByStep.get(cStep);
+      if (!active || !active.length) return ctx.harmony.notes;
+      return [...active, ...ctx.harmony.notes];
+    };
+
+    const hasB9Clash = (midi: number, chordPitches: number[]): boolean => {
+      const pc = ((midi % 12) + 12) % 12;
+      if (harmonyPcs.has(pc)) {
+        if (pc === rootPc) return false;
+        return chordPitches.some(cn => Math.abs(midi - cn) === 1);
+      }
+      for (const cn of chordPitches) {
+        const cpc = ((cn % 12) + 12) % 12;
+        if (((pc - cpc + 12) % 12) === 1 || Math.abs(midi - cn) === 1) return true;
+      }
+      return false;
+    };
+
+    const resolveConsonant = (targetMidi: number, chordPitches: number[], chordTonesOnly: boolean): number => {
+      const targetPcs = new Set(harmonyPcs);
+      if (!chordTonesOnly && ninthIsConsonant) targetPcs.add(ninthPc);
+
+      const cleanChord = allowedScaleNotes.filter(c => targetPcs.has(((c % 12) + 12) % 12) && !hasB9Clash(c, chordPitches));
+      const anyChord = cleanChord.length ? cleanChord : allowedScaleNotes.filter(c => harmonyPcs.has(((c % 12) + 12) % 12));
+      const cleanScale = anyChord.length ? anyChord : allowedScaleNotes.filter(c => !hasB9Clash(c, chordPitches));
+      const pool = cleanScale.length ? cleanScale : allowedScaleNotes;
+
+      let best = pool[0];
+      let bestScore = Infinity;
+      for (const cand of pool) {
+        let score = Math.abs(cand - targetMidi);
+        // Natural downward semitone resolution (e.g. b9 -> root/3rd/5th)
+        if (cand === targetMidi - 1) score -= 0.35;
+        if (ctx.chordCeiling !== null && glue >= 0.45 && cand <= ctx.chordCeiling) score += 0.65;
+        if (score < bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      }
+      return best;
+    };
+
+    // Pass 1: Complementary Density when Chords are busy (>= 10 notes/bar) & glue >= 0.45
+    let working: Array<PlannedNote & { step: number }> = notes;
+    if (glue >= 0.45 && ctx.chordNotesPerBar >= 10 && !isOstinato && !hasCustomMotif) {
+      const thinned: Array<PlannedNote & { step: number }> = [];
+      const thinRatio = clamp((glue - 0.4) * 0.55, 0.12, 0.42);
+
+      for (let bar = 0; bar < phraseBars; bar++) {
+        const barStart = bar * 16;
+        const barEnd = barStart + 16;
+        const barNotes = working
+          .filter(n => n.step >= barStart && n.step < barEnd)
+          .sort((a, b) => a.step - b.step);
+
+        if (barNotes.length <= 3) {
+          thinned.push(...barNotes);
+          continue;
+        }
+        const minKeep = mStyle === 'analogSeq16' ? Math.min(barNotes.length, 6) : Math.max(2, Math.min(barNotes.length, 3));
+        const keepTarget = Math.max(minKeep, Math.round(barNotes.length * (1 - thinRatio)));
+        if (keepTarget >= barNotes.length) {
+          thinned.push(...barNotes);
+          continue;
+        }
+
+        const scored = barNotes.map((n, idx) => {
+          const pos = n.step % 16;
+          let priority = 30;
+          if (idx === 0 || pos === 0 || pos === 8) priority = 100;
+          else if (pos === 4 || pos === 12) priority = 72;
+          else if (pos === 6 || pos === 10 || pos === 14) priority = 52;
+          else if (pos % 2 === 1) priority = 16;
+          return { n, idx, priority };
+        });
+
+        const keepSet = new Set(
+          [...scored]
+            .sort((a, b) => b.priority - a.priority || a.idx - b.idx)
+            .slice(0, keepTarget)
+            .map(item => item.idx),
+        );
+        const kept = barNotes.filter((_, idx) => keepSet.has(idx));
+        for (let i = 0; i < kept.length; i++) {
+          const cur = kept[i];
+          const nextStep = kept[i + 1]?.step ?? barEnd;
+          const gapBeats = Math.max(0.25, (nextStep - cur.step) / 4);
+          const arcDur = Math.min(4.0, gapBeats * (0.94 + glue * 0.10), (phraseLengthSteps - cur.step) / 4);
+          cur.durationBeats = Math.max(cur.durationBeats, Math.max(0.18, arcDur));
+        }
+        thinned.push(...kept);
+      }
+      working = thinned;
+    }
+
+    working.sort((a, b) => a.step - b.step);
+
+    // Pass 2: Register Separation above chordCeiling (phrase-coherent lift to preserve melodic contour)
+    if (glue >= 0.25 && ctx.chordCeiling !== null) {
+      const meanPitch = working.reduce((sum, n) => sum + n.note, 0) / working.length;
+      const liftableCount = working.filter(n => n.note + 12 <= s.maxNote).length;
+      if (glue >= 0.35 && meanPitch <= ctx.chordCeiling + 1 && liftableCount >= Math.ceil(working.length * 0.75)) {
+        for (const n of working) {
+          if (n.note + 12 <= s.maxNote) n.note += 12;
+        }
+      } else if (!isOstinato && glue >= 0.55) {
+        let prevPitch: number | null = null;
+        for (const n of working) {
+          if (n.note <= ctx.chordCeiling - 4 && n.note + 12 <= s.maxNote) {
+            const lifted = n.note + 12;
+            if (prevPitch === null || Math.abs(lifted - prevPitch) <= 9) {
+              n.note = lifted;
+            }
+          }
+          prevPitch = n.note;
+        }
+      }
+    }
+
+    // Pass 3: b9 / Minor-2nd Consonance Guard
+    if (glue >= 0.25) {
+      for (const n of working) {
+        const pos = n.step % 16;
+        const chordPitches = getActiveChordPitches(n.step);
+        const isStrong = pos === 0 || pos === 8;
+        if ((isStrong || n.durationBeats >= 0.5 || glue >= 0.6) && hasB9Clash(n.note, chordPitches)) {
+          n.note = resolveConsonant(n.note, chordPitches, isStrong);
+        }
+      }
+    }
+
+    // Pass 4: Strong-Beat Resolution, Cadential Turnaround Lean & Singing Velocity Arcs
+    let prevPitch: number | null = null;
+    for (let idx = 0; idx < working.length; idx++) {
+      const n = working[idx];
+      const bar = Math.floor(n.step / 16);
+      const pos = n.step % 16;
+      const chordPitches = getActiveChordPitches(n.step);
+
+      if (!isSequencer && !hasCustomMotif && glue >= 0.45 && (pos === 0 || pos === 8)) {
+        if (!harmonyPcs.has(((n.note % 12) + 12) % 12)) {
+          n.note = resolveConsonant(n.note, chordPitches, true);
+        }
+      }
+
+      // Final turnaround note before a chord change leans smoothly toward nextHarmony
+      if (
+        !isSequencer &&
+        !hasCustomMotif &&
+        glue >= 0.45 &&
+        ctx.nextHarmony.root !== ctx.harmony.root &&
+        pos >= 10 &&
+        phraseStartStep + (bar + 1) * 16 === ctx.harmonySlotEndStep
+      ) {
+        const isLastInBar = idx === working.length - 1 || Math.floor(working[idx + 1].step / 16) !== bar;
+        if (isLastInBar) {
+          let bestLean = n.note;
+          let bestLeanScore = Infinity;
+          for (const cand of allowedScaleNotes) {
+            const distFromCur = Math.abs(cand - n.note);
+            if (distFromCur > 4 || hasB9Clash(cand, chordPitches)) continue;
+            const cpc = ((cand % 12) + 12) % 12;
+            const isCommonNext = nextHarmonyPcs.has(cpc);
+            const isStepToNext = [...nextHarmonyPcs].some(npc => {
+              const d = Math.abs(cpc - npc);
+              const wrapped = Math.min(d, 12 - d);
+              return wrapped >= 1 && wrapped <= 2;
+            });
+            if (!isCommonNext && !isStepToNext) continue;
+            let score = distFromCur + (isCommonNext ? -0.5 : 0);
+            if (ctx.chordCeiling !== null && cand <= ctx.chordCeiling) score += 0.8;
+            if (score < bestLeanScore) {
+              bestLeanScore = score;
+              bestLean = cand;
+            }
+          }
+          n.note = bestLean;
+        }
+      }
+
+      // Organic singing velocity contour + drum-pocket breathing
+      if (glue >= 0.2 && !isOstinato) {
+        const progress = n.step / Math.max(16, phraseLengthSteps);
+        let velMult = 1 + glue * (0.07 * Math.sin(progress * Math.PI) - 0.025);
+        if (pos === 0 && ctx.kickSteps.has(0)) velMult *= 1 + glue * 0.04;
+        else if (pos !== 0 && pos !== 8 && ctx.snareSteps.has(pos)) velMult *= 1 - glue * 0.06;
+        if (prevPitch !== null && n.note === prevPitch) velMult *= 1 - glue * 0.04;
+        n.velocity = Math.round(clamp(n.velocity * velMult, Math.min(minVel, n.velocity), maxVel));
+      }
+
+      prevPitch = n.note;
+    }
+
+    return working;
+  }
+}
+
+interface CachedLayerPlan {
+  key: string;
+  notes: Array<PlannedNote & { step: number }>;
+  drumSummary?: DrumSummary;
+  chordSummary?: ChordSummary;
+}
+
 /** Deterministic musical decisions; audio and MIDI both consume the returned notes. */
 export class JamComposer {
   private epoch = 0; private harmonyIndex = -1; private chordStepOffset = 0;
   private harmony: Harmony = { degree: 0, name: 'Dm', notes: [50, 57, 65], root: 50, index: 0 };
   private latchedHarmony: Harmony | null = null;
   private previousVoicing: number[] = []; private lastHarmonyKey = '';
-  private plans = new Map<string, { key: string; notes: Array<PlannedNote & { step: number }> }>();
+  private cachedNextHarmonyKey = ''; private cachedNextHarmony: Harmony | null = null;
+  private plans = new Map<string, CachedLayerPlan>();
   private frozen: Record<string, ClipNote[]> = {}; private frozenStarts: Record<string, number> = {};
   getHarmony(): Harmony { return { ...this.harmony, notes: [...this.harmony.notes] }; }
-  setLatchedHarmony(h: Harmony | null): void { this.latchedHarmony = h ? { ...h, notes: [...h.notes] } : null; this.plans.clear(); this.lastHarmonyKey = ''; }
-  clearPlans(): void { this.plans.clear(); this.lastHarmonyKey = ''; }
-  vary(): void { this.epoch++; this.chordStepOffset = 0; this.plans.clear(); this.lastHarmonyKey = ''; }
-  reset(): void { this.epoch = 0; this.harmonyIndex = -1; this.chordStepOffset = 0; this.latchedHarmony = null; this.previousVoicing = []; this.plans.clear(); this.lastHarmonyKey = ''; this.frozen = {}; this.frozenStarts = {}; }
+  setLatchedHarmony(h: Harmony | null): void { this.latchedHarmony = h ? { ...h, notes: [...h.notes] } : null; this.plans.clear(); this.lastHarmonyKey = ''; this.cachedNextHarmonyKey = ''; }
+  clearPlans(): void { this.plans.clear(); this.lastHarmonyKey = ''; this.cachedNextHarmonyKey = ''; }
+  vary(): void { this.epoch++; this.chordStepOffset = 0; this.plans.clear(); this.lastHarmonyKey = ''; this.cachedNextHarmonyKey = ''; }
+  reset(): void { this.epoch = 0; this.harmonyIndex = -1; this.chordStepOffset = 0; this.latchedHarmony = null; this.previousVoicing = []; this.plans.clear(); this.lastHarmonyKey = ''; this.cachedNextHarmonyKey = ''; this.cachedNextHarmony = null; this.frozen = {}; this.frozenStarts = {}; }
   getRuntime(): ComposerRuntime { return { epoch: this.epoch, harmonyIndex: this.harmonyIndex, chordStepOffset: this.chordStepOffset, harmony: this.getHarmony(), latchedHarmony: this.latchedHarmony ? { ...this.latchedHarmony, notes: [...this.latchedHarmony.notes] } : null, previousVoicing: [...this.previousVoicing], frozen: structuredClone(this.frozen), frozenStarts: { ...this.frozenStarts } }; }
   restore(raw: unknown): void {
     if (raw === undefined || raw === null) return;
@@ -260,7 +1041,7 @@ export class JamComposer {
       this.frozen[layerId] = notes.map(n => ({ ...n, layerId, note: Math.round(n.note), velocity: Math.round(n.velocity), channel: Math.round(n.channel) }));
       const start = s.frozenStarts?.[layerId]; if (!finite(start, 0, 1e9)) throw new Error('Ungültige Freeze-Position.'); this.frozenStarts[layerId] = start;
     }
-    this.plans.clear(); this.lastHarmonyKey = '';
+    this.plans.clear(); this.lastHarmonyKey = ''; this.cachedNextHarmonyKey = '';
   }
   setFrozen(layerId: string, notes: ClipNote[], startBeat: number): void { this.frozen[layerId] = structuredClone(notes); this.frozenStarts[layerId] = startBeat; }
   clearFrozen(layerId: string): void { delete this.frozen[layerId]; delete this.frozenStarts[layerId]; }
@@ -318,12 +1099,19 @@ export class JamComposer {
       ];
     const templates = session.progressions?.length ? session.progressions : defaultTemplates;
     const rngIndex = loopMode === 'A' ? 0 : index;
-    const rng = new PRNG(streamSeed(session.seed, 'harmony', Math.floor(rngIndex / 4) + epoch * 131));
-    // Diverse harmonic movement: epoch 0 deterministically maps seed+sceneId to a progression; Evolve explores freely.
-    const templateIndex = epoch === 0
-      ? (streamSeed(session.seed, `prog-${session.sceneId}`, 0) % templates.length)
-      : rng.rangeInt(0, templates.length - 1);
-    const template = templates[templateIndex];
+    const phraseNum = Math.floor(rngIndex / 4);
+    const rng = new PRNG(streamSeed(session.seed, 'harmony', phraseNum + epoch * 131));
+    // Diverse harmonic movement: epoch 0 maps seed+sceneId deterministically; Evolve uses modal-functional Markov cadences when no custom progression is set.
+    let template: number[];
+    if (epoch > 0 && loopMode !== 'A' && !session.progressions?.length) {
+      const markovRng = new PRNG(streamSeed(session.seed, `harmony-markov-${session.style}`, phraseNum + epoch * 131));
+      template = MusicalConductor.generateMarkovProgression(session.style, scale.length, markovRng, phraseNum);
+    } else {
+      const templateIndex = epoch === 0
+        ? (streamSeed(session.seed, `prog-${session.sceneId}`, 0) % templates.length)
+        : rng.rangeInt(0, templates.length - 1);
+      template = templates[templateIndex];
+    }
     let degree: number;
     if (loopMode === 'A') {
       const rawDeg = typeof session.manualHarmonyDegree === 'number'
@@ -377,6 +1165,7 @@ export class JamComposer {
     this.chordStepOffset += direction;
     this.plans.clear();
     this.lastHarmonyKey = '';
+    this.cachedNextHarmonyKey = '';
     return this.harmonyAt(step, session);
   }
   /** Nudge an individual note in the current chord voicing on the fly by a given semitone offset. */
@@ -393,6 +1182,7 @@ export class JamComposer {
       }
       this.plans.clear();
       this.lastHarmonyKey = `manual-${Date.now()}-${index}-${nextNote}`;
+      this.cachedNextHarmonyKey = '';
     }
     return this.getHarmony();
   }
@@ -422,6 +1212,7 @@ export class JamComposer {
     }
     this.plans.clear();
     this.lastHarmonyKey = `manual-deg-${normDegree}-${Date.now()}`;
+    this.cachedNextHarmonyKey = '';
     return this.getHarmony();
   }
   /** Transpose all current chord voicing notes by semitones on the fly. */
@@ -437,35 +1228,111 @@ export class JamComposer {
     }
     this.plans.clear();
     this.lastHarmonyKey = `manual-trans-${semitones}-${Date.now()}`;
+    this.cachedNextHarmonyKey = '';
     return this.getHarmony();
   }
-  /** Name of the harmony after the current one, computed without disturbing voice-leading state. */
+  /** Name of the harmony after the current one, computed without disturbing voice-leading or latch state. */
   peekNext(step: number, session: JamSession): Harmony {
     const chordLayer = session.layers.find(l => l.role === 'chords');
     const slot = harmonySlotAt(step, session.style, chordLayer?.settings?.chordPace, false);
     const nextStep = slot.slotStartStep + slot.holdBars * 16;
-    const saved = { harmony: this.harmony, previous: [...this.previousVoicing], index: this.harmonyIndex, key: this.lastHarmonyKey };
+    const saved = {
+      harmony: this.harmony,
+      previous: [...this.previousVoicing],
+      index: this.harmonyIndex,
+      key: this.lastHarmonyKey,
+      latched: this.latchedHarmony,
+    };
     const next = this.harmonyAt(nextStep, session);
-    this.harmony = saved.harmony; this.previousVoicing = saved.previous; this.harmonyIndex = saved.index; this.lastHarmonyKey = saved.key;
+    this.harmony = saved.harmony;
+    this.previousVoicing = saved.previous;
+    this.harmonyIndex = saved.index;
+    this.lastHarmonyKey = saved.key;
+    this.latchedHarmony = saved.latched;
+    return next;
+  }
+  private getCachedNextHarmony(step: number, session: JamSession, activeSlot: HarmonySlotInfo): Harmony {
+    const cacheKey = `${this.lastHarmonyKey}:${activeSlot.index}:${activeSlot.holdBars}:${activeSlot.slotStartStep}`;
+    if (this.cachedNextHarmony && this.cachedNextHarmonyKey === cacheKey) {
+      return this.cachedNextHarmony;
+    }
+    const next = this.peekNext(step, session);
+    this.cachedNextHarmony = next;
+    this.cachedNextHarmonyKey = cacheKey;
     return next;
   }
   planStep(step: number, session: JamSession): PlannedNote[] {
-    const harmony = this.harmonyAt(step, session); const result: PlannedNote[] = []; const anySolo = session.layers.some(l => l.solo);
+    const harmony = this.harmonyAt(step, session);
+    const anySolo = session.layers.some(l => l.solo);
     const chordLayer = session.layers.find(l => l.role === 'chords');
     const activeChordSlot = harmonySlotAt(step, session.style, chordLayer?.settings?.chordPace, false);
+    const nextHarmony = this.getCachedNextHarmony(step, session, activeChordSlot);
+    const glue = clamp(session.ensembleGlue ?? 0.78, 0, 1);
+    const glueKey = glue.toFixed(3);
+    const slotStartStep = activeChordSlot.slotStartStep;
+    const slotEndStep = slotStartStep + activeChordSlot.holdBars * 16;
+
+    // Partition active layers into strict Causal DAG tiers:
+    // Tier 1 (Foundation): kick, snare
+    // Tier 2 (Groove Pocket & Low-End): hihat, perc, drone, bass
+    // Tier 3 (Harmonic Body): chords (Layer A + B)
+    // Tier 4 (Singing Melody): melody
+    const tier1: JamLayer[] = [];
+    const tier2: JamLayer[] = [];
+    const tier3: JamLayer[] = [];
+    const tier4: JamLayer[] = [];
     for (const layer of session.layers) {
       if (layer.muted || (anySolo && !layer.solo) || layer.volume <= 0) continue;
+      if (layer.role === 'drum' && (layer.drumVoice === 'kick' || layer.drumVoice === 'snare')) tier1.push(layer);
+      else if (layer.role === 'chords') tier3.push(layer);
+      else if (layer.role === 'melody') tier4.push(layer);
+      else tier2.push(layer);
+    }
+
+    const notesByLayer = new Map<string, PlannedNote[]>();
+    let kickSummary: DrumSummary = EMPTY_DRUM_SUMMARY;
+    let snareSummary: DrumSummary = EMPTY_DRUM_SUMMARY;
+    let chordSummary: ChordSummary = EMPTY_CHORD_SUMMARY;
+
+    const ctx: EnsembleContext = {
+      glue,
+      harmony,
+      nextHarmony,
+      kickSteps: EMPTY_DRUM_SUMMARY.steps,
+      kickVelByPos: EMPTY_DRUM_SUMMARY.velByPos,
+      snareSteps: EMPTY_DRUM_SUMMARY.steps,
+      snareVelByPos: EMPTY_DRUM_SUMMARY.velByPos,
+      chordNotesByStep: EMPTY_CHORD_SUMMARY.chordNotesByStep,
+      chordPhraseSteps: EMPTY_CHORD_SUMMARY.chordPhraseSteps,
+      chordCeiling: null,
+      chordNotesPerBar: 0,
+      harmonySlotStartStep: slotStartStep,
+      harmonySlotEndStep: slotEndStep,
+    };
+
+    const planLayer = (layer: JamLayer, upstreamSig: string): CachedLayerPlan | null => {
       if (layer.frozen && this.frozen[layer.id]) {
-        if (step / 4 < this.frozenStarts[layer.id]) continue;
+        if (step / 4 < this.frozenStarts[layer.id]) return null;
         const phase = (((step / 4 - this.frozenStarts[layer.id]) % 16) + 16) % 16;
-        for (const n of this.frozen[layer.id]) if (Math.abs(Math.floor(n.startBeat * 4) / 4 - phase) < 0.00001) result.push({ layerId: layer.id, note: n.note, velocity: n.velocity, durationBeats: n.durationBeats, microMs: 0, offsetBeats: n.startBeat - phase });
-        continue;
+        const stepNotes: PlannedNote[] = [];
+        for (const n of this.frozen[layer.id]) {
+          if (Math.abs(Math.floor(n.startBeat * 4) / 4 - phase) < 0.00001) {
+            stepNotes.push({ layerId: layer.id, note: n.note, velocity: n.velocity, durationBeats: n.durationBeats, microMs: 0, offsetBeats: n.startBeat - phase });
+          }
+        }
+        notesByLayer.set(layer.id, stepNotes);
+        if (layer.role === 'drum' && layer.drumVoice === 'kick') kickSummary = MusicalConductor.summarizeFrozenDrum(this.frozen[layer.id]);
+        else if (layer.role === 'drum' && layer.drumVoice === 'snare') snareSummary = MusicalConductor.summarizeFrozenDrum(this.frozen[layer.id]);
+        else if (layer.role === 'chords') chordSummary = MusicalConductor.summarizeFrozenChords(this.frozen[layer.id]);
+        return null;
       }
+
       const isChordLayer = layer.role === 'chords';
       const layerSlot = isChordLayer ? harmonySlotAt(step, session.style, layer.settings.chordPace, false) : null;
       const effectivePhraseBars = layerSlot ? layerSlot.holdBars : layer.settings.phraseBars;
       const phraseSteps = effectivePhraseBars * 16;
       const phraseIndex = layerSlot ? layerSlot.index : Math.floor(step / phraseSteps);
+      const phraseStartStep = layerSlot ? layerSlot.slotStartStep : phraseIndex * phraseSteps;
       const localStep = layerSlot ? step - layerSlot.slotStartStep : step % phraseSteps;
       const epoch = layer.locked ? 0 : this.epoch + (session.evolving ? Math.floor(step / 128) : 0);
       const paceSig = isChordLayer || layer.role === 'bass'
@@ -473,16 +1340,83 @@ export class JamComposer {
         : layer.role === 'melody' && session.customMotifNotes?.length
           ? `cm:${session.customMotifNotes.map(n => `${n.pos},${n.degreeOffset}`).join(';')}`
           : '';
-      const signature = `${session.seed}:${session.root}:${session.scale}:${session.style}:${harmony.index}:${harmony.name}:${phraseIndex}:${effectivePhraseBars}:${paceSig}:${epoch}:${JSON.stringify(layer.settings)}:${session.macros.density}:${session.macros.movement}`;
+      const signature = `${session.seed}:${session.root}:${session.scale}:${session.style}:${harmony.index}:${harmony.name}:${phraseIndex}:${effectivePhraseBars}:${paceSig}:${upstreamSig}:${epoch}:${JSON.stringify(layer.settings)}:${session.macros.density}:${session.macros.movement}`;
+
       let plan = this.plans.get(layer.id);
       if (!plan || plan.key !== signature) {
+        const builtNotes = this.makePlan(
+          layer,
+          session,
+          harmony,
+          layer.locked || !session.evolving ? 0 : phraseIndex,
+          epoch,
+          effectivePhraseBars,
+          activeChordSlot.holdBars,
+          phraseStartStep,
+          ctx,
+        );
         plan = {
           key: signature,
-          notes: this.makePlan(layer, session, harmony, layer.locked || !session.evolving ? 0 : phraseIndex, epoch, effectivePhraseBars, activeChordSlot.holdBars),
+          notes: builtNotes,
+          drumSummary: layer.role === 'drum' && (layer.drumVoice === 'kick' || layer.drumVoice === 'snare')
+            ? MusicalConductor.summarizeDrumPlan(builtNotes)
+            : undefined,
+          chordSummary: isChordLayer
+            ? MusicalConductor.summarizeChordPlan(builtNotes, effectivePhraseBars, harmony, layer.settings.chordTexture)
+            : undefined,
         };
         this.plans.set(layer.id, plan);
       }
-      result.push(...plan.notes.filter(n => n.step === localStep));
+
+      notesByLayer.set(layer.id, plan.notes.filter(n => n.step === localStep));
+      return plan;
+    };
+
+    // Tier 1: Foundation (kick, snare) — zero upstream dependencies
+    for (const layer of tier1) {
+      const plan = planLayer(layer, '');
+      if (plan?.drumSummary) {
+        if (layer.drumVoice === 'kick') kickSummary = plan.drumSummary;
+        else if (layer.drumVoice === 'snare') snareSummary = plan.drumSummary;
+      }
+    }
+    ctx.kickSteps = kickSummary.steps;
+    ctx.kickVelByPos = kickSummary.velByPos;
+    ctx.snareSteps = snareSummary.steps;
+    ctx.snareVelByPos = snareSummary.velByPos;
+
+    // Tier 2: Groove Pocket (hihat, perc), Drone & Low-End (bass)
+    const drumUpstreamSig = `g:${glueKey}:k:${kickSummary.hash}:s:${snareSummary.hash}`;
+    for (const layer of tier2) {
+      const upstreamSig = layer.role === 'drone'
+        ? ''
+        : layer.role === 'bass'
+          ? `${drumUpstreamSig}:nh:${nextHarmony.root}:${nextHarmony.degree}:se:${slotEndStep}`
+          : drumUpstreamSig;
+      planLayer(layer, upstreamSig);
+    }
+
+    // Tier 3: Harmonic Body (chords Layer A + B)
+    const chordUpstreamSig = `g:${glueKey}:k:${kickSummary.hash}`;
+    for (const layer of tier3) {
+      const plan = planLayer(layer, chordUpstreamSig);
+      if (plan?.chordSummary) chordSummary = plan.chordSummary;
+    }
+    ctx.chordNotesByStep = chordSummary.chordNotesByStep;
+    ctx.chordPhraseSteps = chordSummary.chordPhraseSteps;
+    ctx.chordCeiling = chordSummary.chordCeiling;
+    ctx.chordNotesPerBar = chordSummary.chordNotesPerBar;
+
+    // Tier 4: Singing Context-Aware Melody (reads full EnsembleContext; never perturbs upstream tiers)
+    const melodyUpstreamSig = `${drumUpstreamSig}:c:${chordSummary.hash}:nh:${nextHarmony.root}:${nextHarmony.degree}:se:${slotEndStep}`;
+    for (const layer of tier4) {
+      planLayer(layer, melodyUpstreamSig);
+    }
+
+    const result: PlannedNote[] = [];
+    for (const layer of session.layers) {
+      const stepNotes = notesByLayer.get(layer.id);
+      if (stepNotes && stepNotes.length) result.push(...stepNotes);
     }
     return result;
   }
@@ -497,7 +1431,17 @@ export class JamComposer {
     }
     return [...active.values()];
   }
-  private makePlan(layer: JamLayer, session: JamSession, harmony: Harmony, phraseIndex: number, epoch: number, effectivePhraseBars?: number, chordSlotHoldBars?: number): Array<PlannedNote & { step: number }> {
+  private makePlan(
+    layer: JamLayer,
+    session: JamSession,
+    harmony: Harmony,
+    phraseIndex: number,
+    epoch: number,
+    effectivePhraseBars?: number,
+    chordSlotHoldBars?: number,
+    phraseStartStep = 0,
+    ctx?: EnsembleContext,
+  ): Array<PlannedNote & { step: number }> {
     const s = layer.settings; const lofi = session.style === 'lofi'; const techno = session.style === 'techno';
     const holdSingleChord = session.chordLoopMode === 'A';
     const phraseBars = effectivePhraseBars ?? s.phraseBars;
@@ -510,11 +1454,24 @@ export class JamComposer {
       notes.push({ step, layerId: layer.id, note: Math.round(clamp(note, 0, 127)), durationBeats: Math.max(0.04, duration),
         velocity: Math.round(clamp(s.velocityMin + (s.velocityMax - s.velocityMin) * clamp(accent + rng.range(-0.08, 0.08), 0, 1), 1, 127)), microMs: micro ?? (jitter ? rng.range(-s.humanizeMs, s.humanizeMs) : 0) });
     };
+    const allowedScaleNotes: number[] = [];
+    if (layer.role !== 'drum') {
+      const scale = SCALE_INTERVALS[session.scale] || SCALE_INTERVALS.dorian;
+      for (let n = s.minNote; n <= s.maxNote; n++) {
+        if (scale.includes(((n - session.root) % 12 + 12) % 12)) allowedScaleNotes.push(n);
+      }
+    }
     const fit = (note: number) => {
-      const allowed: number[] = []; const scale = SCALE_INTERVALS[session.scale] || SCALE_INTERVALS.dorian;
-      for (let n = s.minNote; n <= s.maxNote; n++) if (scale.includes(((n - session.root) % 12 + 12) % 12)) allowed.push(n);
-      const samePitch = allowed.filter(n => ((n - note) % 12 + 12) % 12 === 0); const choices = samePitch.length ? samePitch : allowed;
-      return choices.sort((a, b) => Math.abs(a - note) - Math.abs(b - note))[0] ?? NaN;
+      if (!allowedScaleNotes.length) return NaN;
+      const samePitch = allowedScaleNotes.filter(n => ((n - note) % 12 + 12) % 12 === 0);
+      const choices = samePitch.length ? samePitch : allowedScaleNotes;
+      let best = choices[0];
+      let bestDist = Math.abs(best - note);
+      for (let i = 1; i < choices.length; i++) {
+        const d = Math.abs(choices[i] - note);
+        if (d < bestDist) { bestDist = d; best = choices[i]; }
+      }
+      return best ?? NaN;
     };
     if (layer.role === 'drone') {
       if (s.ambientAlgorithm === 'granularDrift') {
@@ -1059,6 +2016,9 @@ export class JamComposer {
           });
         }
       }
+      if (ctx) {
+        MusicalConductor.conductChords(notes, layer, pattern, ctx);
+      }
     } else if (layer.role === 'bass') {
       const bassStyle: BassStyle = s.bassStyle ?? (lofi ? 'jazzWalk' : techno ? 'dubOffbeat' : 'pedal');
       if (bassStyle === 'dubOffbeat') {
@@ -1357,6 +2317,9 @@ export class JamComposer {
           add(step, fit(pitch), noteDur, step % 16 === 0 ? 0.72 : 0.45, false);
         }
       }
+      if (ctx) {
+        MusicalConductor.conductBass(notes, layer, session, bassStyle, phraseBars, phraseStartStep, ctx, fit, rng);
+      }
     } else if (layer.role === 'melody') {
       const mStyle: MelodyStyle = s.melodyStyle ?? (lofi ? 'lofiHook' : 'motif');
       if (mStyle === 'off' || density <= 0) return notes;
@@ -1403,10 +2366,7 @@ export class JamComposer {
             add(bar * 16 + pos, pitch, dur, accent, true);
           });
         }
-        return notes;
-      }
-
-      if (!hasCustomMotif && (mStyle === 'feltPhrase' || mStyle === 'warmPluckHook' || mStyle === 'analogSeq16' || mStyle === 'filterWaveSeq' || mStyle === 'dubDelayArp' || mStyle === 'glassHarmonics' || mStyle === 'counterMelody' || mStyle === 'poly7Stream')) {
+      } else if (!hasCustomMotif && (mStyle === 'feltPhrase' || mStyle === 'warmPluckHook' || mStyle === 'analogSeq16' || mStyle === 'filterWaveSeq' || mStyle === 'dubDelayArp' || mStyle === 'glassHarmonics' || mStyle === 'counterMelody' || mStyle === 'poly7Stream')) {
         const mSeqRng = new PRNG(streamSeed(session.seed, `mel-new-${mStyle}-${session.sceneId}`, epoch + Math.floor(phraseIndex / 2)));
         const variant = epoch % 2;
         const posByStyle = (): number[][] => {
@@ -1480,10 +2440,7 @@ export class JamComposer {
             polyIdx++;
           });
         }
-        return notes;
-      }
-
-      if (!hasCustomMotif && mStyle === 'ostinato') {
+      } else if (!hasCustomMotif && mStyle === 'ostinato') {
         const cycle16 = Math.floor(phraseIndex / 4);
         const ostRng = new PRNG(streamSeed(session.seed, `ost-${session.sceneId}`, epoch + (epoch === 0 ? 0 : cycle16)));
         const use16 = session.sceneId === 'solar-fields-orbit' || session.sceneId === 'amber-sequencer' || session.sceneId === 'biosphere-bloom' || (density > 0.62 && movement > 0.48);
@@ -1503,10 +2460,8 @@ export class JamComposer {
             add(bar * 16 + pos, fit(scaleNote(session.root + 12, session.scale, deg)), stepBeats * gate, accent, false);
           });
         }
-        return notes;
-      }
-
-      // Motif Engine ('motif' | 'bellDrops' | 'neoclassical' | 'lofiHook') - continuous singing stream
+      } else {
+        // Motif Engine ('motif' | 'bellDrops' | 'neoclassical' | 'lofiHook') - continuous singing stream
       const mRng = new PRNG(streamSeed(session.seed, `motif-${session.sceneId}`, epoch));
       const cellPool = mStyle === 'bellDrops'
         ? [[0, 4, 8, 12], [0, 6, 10, 14], [2, 6, 8, 14], [0, 3, 8, 12], [0, 4, 10, 12], [0, 6, 9, 14], [0, 5, 8, 13], [0, 4, 7, 11, 14]]
@@ -1590,11 +2545,29 @@ export class JamComposer {
           add(bar * 16 + ev.pos, finalNote, dur, accent, true, lofi ? rng.range(8, 20) : undefined);
         });
       }
+      }
+      if (ctx) {
+        const conducted = MusicalConductor.conductMelody(
+          notes,
+          layer,
+          session,
+          mStyle,
+          hasCustomMotif,
+          phraseBars,
+          phraseStartStep,
+          ctx,
+          allowedScaleNotes,
+        );
+        if (conducted !== notes) {
+          notes.length = 0;
+          notes.push(...conducted);
+        }
+      }
     } else {
       const drum = layer.drumVoice || 'perc'; const midi = s.drumPatch?.midiNote !== undefined ? Math.round(clamp(s.drumPatch.midiNote, 0, 127)) : Math.round(clamp({ kick: 36, snare: 38, hihat: 42, perc: 37 }[drum], s.minNote, s.maxNote));
       const drumAlgo: RhythmAlgorithm = s.rhythmAlgorithm || 'composed';
+      if (density <= 0) return notes;
       if (NEW_DRUM_ALGOS.has(drumAlgo)) {
-        if (density <= 0) return notes;
         for (let bar = 0; bar < s.phraseBars; bar++) {
           for (let pos = 0; pos < 16; pos++) {
             const { prob, acc } = evaluateNewDrumStep(drumAlgo, drum, bar, pos, density, movement, rng);
@@ -1607,10 +2580,7 @@ export class JamComposer {
             }
           }
         }
-        return notes;
-      }
-      if (['fourOnFloor', 'twoStep', 'halftime', 'tribalPoly', 'minimalClick', 'rolling16'].includes(drumAlgo)) {
-        if (density <= 0) return notes;
+      } else if (['fourOnFloor', 'twoStep', 'halftime', 'tribalPoly', 'minimalClick', 'rolling16'].includes(drumAlgo)) {
         for (let bar = 0; bar < s.phraseBars; bar++) {
           for (let pos = 0; pos < 16; pos++) {
             let hit = false;
@@ -1639,9 +2609,7 @@ export class JamComposer {
             }
           }
         }
-        return notes;
-      }
-      if (s.rhythmAlgorithm && s.rhythmAlgorithm !== 'composed') {
+      } else if (s.rhythmAlgorithm && s.rhythmAlgorithm !== 'composed') {
         const seed = streamSeed(session.seed, `${layer.id}-algorithm`, Math.floor(phraseIndex / 2) + epoch * 31) || 1;
         const velocity = Math.round((s.velocityMin + s.velocityMax) / 2); const common = { velocity, accentVelocity: s.velocityMax, density }; let generator: IGenerator;
         if (s.rhythmAlgorithm === 'euclidean') generator = new EuclideanGenerator(layer.id, { ...common, steps: 16, pulses: Math.max(1, Math.round(({ kick: 4, snare: 2, hihat: 8, perc: 5 }[drum]) * (0.5 + density))), probability: 1 }, seed);
@@ -1649,83 +2617,86 @@ export class JamComposer {
         else if (s.rhythmAlgorithm === 'markov') generator = new MarkovGenerator(layer.id, { velocity, downbeatBias: 0.55, matrix: { rest: [1 - density * 0.7, density * 0.5, density * 0.1, density * 0.1], hit: [0.55, 0.3, 0.08, 0.07], accent: [0.7, 0.15, 0.05, 0.1], ghost: [0.5, 0.32, 0.08, 0.1] } }, seed);
         else if (s.rhythmAlgorithm === 'densityBurst') generator = new DensityBurstGenerator(layer.id, { baseDensity: density * 0.65, burstChance: movement * 0.5, burstDecay: 0.72, restLikelihood: 0.25, velocity }, seed);
         else generator = new ProbabilisticGenerator(layer.id, { ...common, stepProbabilities: Array.from({ length: 16 }, (_, i) => drum === 'snare' ? [4, 12].includes(i) ? 1 : i % 2 ? 0.12 : 0.04 : drum === 'kick' ? i % 8 === 0 ? 1 : i % 4 === 2 ? 0.3 : 0.04 : i % 2 === 0 ? 0.85 : 0.2, ), humanizeJitter: s.humanizeMs / 1000, accentProbability: 0.2, ghostProbability: 0.2 }, seed);
-        if (density === 0) return notes;
         for (let step = 0; step < length; step++) {
           const context = { step, subStep: step % 16, beat: Math.floor((step % 16) / 4), bar: Math.floor(step / 16), time: step * 60 / session.bpm / 4, perfTime: 0, bpm: session.bpm, swing: session.swing, swingOffset: 0 };
           for (const event of generator.generateStep(context)) notes.push({ step, layerId: layer.id, note: midi, velocity: Math.round(clamp(event.velocity, s.velocityMin, s.velocityMax)), durationBeats: Math.max(0.04, event.duration * session.bpm / 60), microMs: clamp(event.microOffset * 1000, -s.humanizeMs, s.humanizeMs) });
         }
-        return notes;
+      } else {
+        for (let bar = 0; bar < s.phraseBars; bar++) for (let pos = 0; pos < 16; pos++) {
+          let probability = 0; let accent = 0.45;
+          if (techno) {
+            const bassBar = bar % 2 === 1;
+            const isFillBar = bar === s.phraseBars - 1;
+            if (drum === 'kick') {
+              probability = pos % 4 === 0 ? (pos === 0 ? 1 : 0.75 + density * 0.25) : (pos === 14 && bassBar ? density * movement * 0.30 : (isFillBar && pos === 15 && density > 0.65 ? 0.35 : 0));
+              accent = pos === 0 ? 0.95 : pos === 14 ? 0.42 : 0.80;
+            }
+            if (drum === 'snare') {
+              // Lean toward deep dub: soft, sparse dub rim-echo texture instead of a loud electro 2&4 backbeat
+              probability = pos === 12 ? density * 0.38 : pos === 11 ? density * 0.24 : pos === 4 ? density * 0.14 : (isFillBar && pos === 14 ? density * movement * 0.28 : 0);
+              accent = pos === 12 ? 0.30 : 0.20;
+            }
+            if (drum === 'hihat') {
+              probability = [2, 6, 10, 14].includes(pos) ? 0.95 : density * (0.30 + movement * 0.42);
+              accent = [6, 14].includes(pos) ? 0.58 : pos % 2 === 0 ? 0.35 : 0.18;
+            }
+            if (drum === 'perc') {
+              probability = [3, 7, 11, 14].includes(pos) ? density * 0.68 : (isFillBar && [13, 15].includes(pos) ? density * 0.38 : 0);
+              accent = pos === 11 ? 0.48 : 0.28;
+            }
+          } else if (lofi) {
+            const isFillBar = bar === s.phraseBars - 1;
+            if (drum === 'kick') {
+              probability = pos === 0 ? 1 : pos === 8 ? 0.88 : [6, 10, 14].includes(pos) ? density * (0.35 + movement * 0.3) : 0;
+              accent = pos === 0 ? 0.92 : pos === 8 ? 0.75 : 0.48;
+            }
+            if (drum === 'snare') {
+              // Structural anchor on 4 and 12, plus organic ghost notes on off-beats
+              probability = [4, 12].includes(pos) ? 1 : [3, 7, 10, 15].includes(pos) ? density * (0.2 + movement * 0.35) : (isFillBar && pos === 14 ? 0.45 : 0);
+              accent = [4, 12].includes(pos) ? 0.85 : 0.24; // Subtle ghost hit velocity
+            }
+            if (drum === 'hihat') {
+              probability = pos % 2 === 0 ? 0.92 : density * (0.14 + movement * 0.28);
+              accent = pos === 2 || pos === 10 ? 0.72 : pos % 4 === 2 ? 0.65 : 0.28;
+            }
+            if (drum === 'perc') {
+              // Tasteful syncopated micro-percussion pocket without clutter
+              probability = [2, 7, 11, 15].includes(pos) ? density * 0.52 : 0;
+              accent = pos === 7 || pos === 15 ? 0.45 : 0.32;
+            }
+          } else {
+            const isFillBar = bar === s.phraseBars - 1;
+            if (drum === 'kick') {
+              probability = pos === 0 ? 1 : pos === 8 ? density * 0.75 : [6, 10, 14].includes(pos) ? density * movement * 0.45 : 0;
+              accent = pos === 0 ? 0.7 : 0.42;
+            }
+            if (drum === 'snare') {
+              probability = pos === 12 ? density * 0.82 : pos === 4 ? density * 0.58 : (isFillBar && pos >= 14 ? density * 0.3 : 0);
+              accent = pos === 12 ? 0.38 : 0.26;
+            }
+            if (drum === 'hihat') {
+              probability = [2, 6, 10, 14].includes(pos) ? density * 0.92 : density * movement * 0.35;
+              accent = pos === 6 ? 0.42 : 0.22;
+            }
+            if (drum === 'perc') {
+              probability = [0, 3, 6, 10, 13].includes(pos) ? density * 0.88 : (isFillBar && pos === 15 ? 0.4 : 0);
+              accent = pos === 0 ? 0.65 : 0.28;
+            }
+          }
+          if (bar === s.phraseBars - 1 && pos >= 14 && drum !== 'kick') probability += density * movement * 0.2;
+          if (density > 0 && rng.chance(probability)) {
+            // Tasteful pitch accent variation on percussion
+            let notePitch = midi;
+            if (drum === 'perc' && rng.chance(0.28)) {
+              notePitch = clamp(midi + (rng.chance(0.5) ? 2 : -2), s.minNote, s.maxNote);
+            }
+            add(bar * 16 + pos, notePitch, drum === 'hihat' ? 0.12 : 0.22, accent);
+          }
+        }
       }
-      for (let bar = 0; bar < s.phraseBars; bar++) for (let pos = 0; pos < 16; pos++) {
-        let probability = 0; let accent = 0.45;
-        if (techno) {
-          const bassBar = bar % 2 === 1;
-          const isFillBar = bar === s.phraseBars - 1;
-          if (drum === 'kick') {
-            probability = pos % 4 === 0 ? (pos === 0 ? 1 : 0.75 + density * 0.25) : (pos === 14 && bassBar ? density * movement * 0.30 : (isFillBar && pos === 15 && density > 0.65 ? 0.35 : 0));
-            accent = pos === 0 ? 0.95 : pos === 14 ? 0.42 : 0.80;
-          }
-          if (drum === 'snare') {
-            // Lean toward deep dub: soft, sparse dub rim-echo texture instead of a loud electro 2&4 backbeat
-            probability = pos === 12 ? density * 0.38 : pos === 11 ? density * 0.24 : pos === 4 ? density * 0.14 : (isFillBar && pos === 14 ? density * movement * 0.28 : 0);
-            accent = pos === 12 ? 0.30 : 0.20;
-          }
-          if (drum === 'hihat') {
-            probability = [2, 6, 10, 14].includes(pos) ? 0.95 : density * (0.30 + movement * 0.42);
-            accent = [6, 14].includes(pos) ? 0.58 : pos % 2 === 0 ? 0.35 : 0.18;
-          }
-          if (drum === 'perc') {
-            probability = [3, 7, 11, 14].includes(pos) ? density * 0.68 : (isFillBar && [13, 15].includes(pos) ? density * 0.38 : 0);
-            accent = pos === 11 ? 0.48 : 0.28;
-          }
-        } else if (lofi) {
-          const isFillBar = bar === s.phraseBars - 1;
-          if (drum === 'kick') {
-            probability = pos === 0 ? 1 : pos === 8 ? 0.88 : [6, 10, 14].includes(pos) ? density * (0.35 + movement * 0.3) : 0;
-            accent = pos === 0 ? 0.92 : pos === 8 ? 0.75 : 0.48;
-          }
-          if (drum === 'snare') {
-            // Structural anchor on 4 and 12, plus organic ghost notes on off-beats
-            probability = [4, 12].includes(pos) ? 1 : [3, 7, 10, 15].includes(pos) ? density * (0.2 + movement * 0.35) : (isFillBar && pos === 14 ? 0.45 : 0);
-            accent = [4, 12].includes(pos) ? 0.85 : 0.24; // Subtle ghost hit velocity
-          }
-          if (drum === 'hihat') {
-            probability = pos % 2 === 0 ? 0.92 : density * (0.14 + movement * 0.28);
-            accent = pos === 2 || pos === 10 ? 0.72 : pos % 4 === 2 ? 0.65 : 0.28;
-          }
-          if (drum === 'perc') {
-            // Tasteful syncopated micro-percussion pocket without clutter
-            probability = [2, 7, 11, 15].includes(pos) ? density * 0.52 : 0;
-            accent = pos === 7 || pos === 15 ? 0.45 : 0.32;
-          }
-        } else {
-          const isFillBar = bar === s.phraseBars - 1;
-          if (drum === 'kick') {
-            probability = pos === 0 ? 1 : pos === 8 ? density * 0.75 : [6, 10, 14].includes(pos) ? density * movement * 0.45 : 0;
-            accent = pos === 0 ? 0.7 : 0.42;
-          }
-          if (drum === 'snare') {
-            probability = pos === 12 ? density * 0.82 : pos === 4 ? density * 0.58 : (isFillBar && pos >= 14 ? density * 0.3 : 0);
-            accent = pos === 12 ? 0.38 : 0.26;
-          }
-          if (drum === 'hihat') {
-            probability = [2, 6, 10, 14].includes(pos) ? density * 0.92 : density * movement * 0.35;
-            accent = pos === 6 ? 0.42 : 0.22;
-          }
-          if (drum === 'perc') {
-            probability = [0, 3, 6, 10, 13].includes(pos) ? density * 0.88 : (isFillBar && pos === 15 ? 0.4 : 0);
-            accent = pos === 0 ? 0.65 : 0.28;
-          }
-        }
-        if (bar === s.phraseBars - 1 && pos >= 14 && drum !== 'kick') probability += density * movement * 0.2;
-        if (density > 0 && rng.chance(probability)) {
-          // Tasteful pitch accent variation on percussion
-          let notePitch = midi;
-          if (drum === 'perc' && rng.chance(0.28)) {
-            notePitch = clamp(midi + (rng.chance(0.5) ? 2 : -2), s.minNote, s.maxNote);
-          }
-          add(bar * 16 + pos, notePitch, drum === 'hihat' ? 0.12 : 0.22, accent);
-        }
+      if (ctx) {
+        if (drum === 'perc') MusicalConductor.conductPerc(notes, layer, phraseBars, ctx, rng);
+        else if (drum === 'hihat') MusicalConductor.conductHihat(notes, layer, ctx);
       }
     }
     const unique = new Map<string, PlannedNote & { step: number }>();

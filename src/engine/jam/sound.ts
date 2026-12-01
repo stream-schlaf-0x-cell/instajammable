@@ -1,4 +1,4 @@
-import type { AmbientSynthParams, DrumVoiceParams, EffectsParams, ModulationRoute } from '../../types';
+import { SYNTH_VOICE_ENGINES, type AmbientSynthParams, type DrumVoiceParams, type EffectsParams, type ModulationRoute, type SynthVoiceEngine } from '../../types';
 import { ATMOSPHERE_KINDS, type AtmosphereSettings, type FlowSettings, type DrumVoice, type JamSession, type LayerAudioPatch } from '../../types/jam';
 
 export const OSC_WAVES = ['sine', 'triangle', 'sawtooth', 'square'] as const;
@@ -31,7 +31,11 @@ function number(value: unknown, key: string, range: readonly [number, number]): 
 export function sanitizeAudioPatch(raw: unknown): LayerAudioPatch {
   const patch: LayerAudioPatch = {};
   for (const [key, value] of Object.entries(object(raw))) {
-    if (['osc1Wave', 'osc2Wave', 'osc3Wave'].includes(key)) {
+    if (key === 'voiceEngine') {
+      if (value === undefined) continue;
+      if (!(SYNTH_VOICE_ENGINES as readonly unknown[]).includes(value)) throw new Error(`Ungültige Klang-Engine: ${String(value)}.`);
+      patch.voiceEngine = value as SynthVoiceEngine;
+    } else if (['osc1Wave', 'osc2Wave', 'osc3Wave'].includes(key)) {
       if (!(OSC_WAVES as readonly unknown[]).includes(value)) throw new Error(`Ungültige Wellenform: ${key}.`);
       patch[key as 'osc1Wave' | 'osc2Wave' | 'osc3Wave'] = value as OscillatorType;
     } else if (Object.hasOwn(AUDIO_PATCH_RANGES, key)) (patch as Record<string, unknown>)[key] = number(value, key, AUDIO_PATCH_RANGES[key as keyof typeof AUDIO_PATCH_RANGES]);
@@ -86,7 +90,7 @@ export function sanitizePinnedParams(raw: unknown, session: Pick<JamSession, 'la
   if (!Array.isArray(raw) || raw.length > 64 || !raw.every(value => typeof value === 'string')) throw new Error('Ungültige Auswahl angehefteter Parameter.');
   const valid = new Set<string>();
   for (const layer of session.layers) {
-    const ranges = layer.role === 'drum' ? Object.keys(DRUM_PATCH_RANGES) : [...Object.keys(AUDIO_PATCH_RANGES), 'osc1Wave', 'osc2Wave', 'osc3Wave'];
+    const ranges = layer.role === 'drum' ? Object.keys(DRUM_PATCH_RANGES) : [...Object.keys(AUDIO_PATCH_RANGES), 'osc1Wave', 'osc2Wave', 'osc3Wave', 'voiceEngine'];
     for (const key of ranges) valid.add(`${layer.role === 'drum' ? 'drum' : 'sound'}:${layer.id}:${key}`);
   }
   for (const key of Object.keys(EFFECT_PATCH_RANGES)) valid.add(`fx:${key}`);

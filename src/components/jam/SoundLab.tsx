@@ -3,15 +3,17 @@ import { Pin, PinOff, RotateCcw, SlidersHorizontal, Plus, Trash2 } from 'lucide-
 import { JamEngine, ambientPatch, drumPatch, effectiveEffects } from '../../engine/jam/JamEngine';
 import { AUDIO_PATCH_RANGES, drumPatchRanges, EFFECT_PATCH_RANGES, OSC_WAVES } from '../../engine/jam/sound';
 import { useUiEdition } from '../../contexts/UiEditionContext';
-import type { AmbientSynthParams, DrumVoiceParams, EffectsParams, ModulationRoute } from '../../types';
+import { SYNTH_VOICE_ENGINES, type AmbientSynthParams, type DrumVoiceParams, type EffectsParams, type ModulationRoute, type SynthVoiceEngine } from '../../types';
 import type { JamLayer, JamSession, LayerSettings } from '../../types/jam';
 
 const engine = JamEngine.getInstance();
 type AudioKey = Exclude<keyof AmbientSynthParams, 'rootNote' | 'scale'>;
 type WaveKey = 'osc1Wave' | 'osc2Wave' | 'osc3Wave';
-type NumericAudioKey = Exclude<AudioKey, WaveKey>;
+type SelectAudioKey = WaveKey | 'voiceEngine';
+type NumericAudioKey = Exclude<AudioKey, SelectAudioKey>;
 interface Spec { key: string; label: string; enLabel?: string; unit?: string; step?: number; logarithmic?: boolean; percent?: boolean }
 const AUDIO_SPECS: (Spec & { key: AudioKey })[] = [
+  { key: 'voiceEngine', label: 'Synthese-Engine', enLabel: 'Voice Engine' },
   { key: 'osc1Wave', label: 'Oszillator 1', enLabel: 'Oscillator 1' },
   { key: 'osc2Wave', label: 'Oszillator 2', enLabel: 'Oscillator 2' },
   { key: 'osc3Wave', label: 'Oszillator 3', enLabel: 'Oscillator 3' },
@@ -92,9 +94,13 @@ function registry(session: JamSession, isMinimal: boolean): Control[] {
       const patch = ambientPatch(layer, session, beat);
       for (const spec of AUDIO_SPECS) {
         const wave = spec.key === 'osc1Wave' || spec.key === 'osc2Wave' || spec.key === 'osc3Wave';
+        const isVoiceEngine = spec.key === 'voiceEngine';
+        const isSelect = wave || isVoiceEngine;
+        const rawValue = patch[spec.key];
         controls.push({ id: `sound:${layer.id}:${spec.key}`, context: layer.name, spec,
-          value: patch[spec.key], options: wave ? OSC_WAVES : undefined,
-          bounds: wave ? undefined : AUDIO_PATCH_RANGES[spec.key as NumericAudioKey], overridden: has(layer.settings.audioPatch, spec.key),
+          value: isVoiceEngine ? (rawValue ?? 'auto') : (rawValue ?? 0),
+          options: isVoiceEngine ? SYNTH_VOICE_ENGINES : wave ? OSC_WAVES : undefined,
+          bounds: isSelect ? undefined : AUDIO_PATCH_RANGES[spec.key as NumericAudioKey], overridden: has(layer.settings.audioPatch, spec.key),
           update: value => setAudio(layer.id, spec.key, value), reset: () => setAudio(layer.id, spec.key) });
       }
     }
@@ -113,6 +119,22 @@ const cleanNumber = (value: number, step: number) => Number(value.toFixed(step <
 const waveName = (value: string, isMinimal: boolean) => isMinimal
   ? ({ sine: 'Sine', triangle: 'Triangle', sawtooth: 'Sawtooth', square: 'Square' } as Record<string, string>)[value] || value
   : ({ sine: 'Sinus', triangle: 'Dreieck', sawtooth: 'Sägezahn', square: 'Rechteck' } as Record<string, string>)[value] || value;
+const VOICE_ENGINE_LABELS: Record<SynthVoiceEngine, { de: string; en: string }> = {
+  auto: { de: 'Auto (Timbre)', en: 'Auto (Timbre)' },
+  feltKeys: { de: 'Felt Keys · Filzklavier', en: 'Felt Keys' },
+  fmTine: { de: 'FM Tine · E-Piano', en: 'FM Tine · Electric Piano' },
+  analogEnsemble: { de: 'Analog Ensemble', en: 'Analog Ensemble' },
+  bowedFormant: { de: 'Bowed Formant · Streicher', en: 'Bowed Formant' },
+  pluckedMallet: { de: 'Plucked Mallet · Zupf/Marimba', en: 'Plucked Mallet' },
+  pureSubMono: { de: 'Pure Sub Mono · Legato-Bass', en: 'Pure Sub Mono' },
+};
+const selectOptionLabel = (key: string, value: string, isMinimal: boolean): string => {
+  if (key === 'voiceEngine') {
+    const entry = VOICE_ENGINE_LABELS[value as SynthVoiceEngine];
+    if (entry) return isMinimal ? entry.en : entry.de;
+  }
+  return waveName(value, isMinimal);
+};
 
 function SoundControl({ control, pinned, compact = false, pinLimit = false }: { control: Control; pinned: boolean; compact?: boolean; pinLimit?: boolean }) {
   const isMinimal = useUiEdition() === 'minimal';
@@ -144,7 +166,7 @@ function SoundControl({ control, pinned, compact = false, pinLimit = false }: { 
       {control.overridden && <button type="button" className="icon-button sound-reset" title={isMinimal ? 'Restore scene & macro default' : 'Szenenwert und Makrosteuerung wiederherstellen'} aria-label={`${control.context} ${label}: ${isMinimal ? 'Restore default' : 'Szenenwert wiederherstellen'}`} onClick={control.reset}><RotateCcw /></button>}
       <button type="button" className={'icon-button sound-pin' + (pinned ? ' active' : '')} aria-label={`${control.context} ${label} ${pinned ? (isMinimal ? 'unpin from main view' : 'von der Jam-Seite lösen') : (isMinimal ? 'pin to main view' : 'auf der Jam-Seite anheften')}`} aria-pressed={pinned} disabled={!pinned && pinLimit} title={!pinned && pinLimit ? (isMinimal ? 'Max 64 pinned controls. Unpin another control first.' : 'Maximal 64 angeheftete Klangregler. Löse zuerst einen anderen Pin.') : undefined} onClick={() => togglePin(control.id)}>{pinned ? <PinOff /> : <Pin />}</button>
     </div></div>
-    {control.options ? <select id={field + '-value'} value={String(control.value)} onChange={e => control.update(e.target.value)}>{control.options.map(option => <option key={option} value={option}>{waveName(option, isMinimal)}</option>)}</select> : <div className="sound-control-input">
+    {control.options ? <select id={field + '-value'} value={String(control.value)} title={spec.key === 'voiceEngine' ? (isMinimal ? 'Synthesizer voice archetype for this track' : 'Synthese-Engine / Klang-Archetyp für diese Spur wählen') : undefined} onChange={e => control.update(e.target.value)}>{control.options.map(option => <option key={option} value={option}>{selectOptionLabel(spec.key, option, isMinimal)}</option>)}</select> : <div className="sound-control-input">
       <input type="range" aria-label={`${control.context} ${label}`} aria-valuetext={formatted}
         min={logarithmic ? 0 : min} max={logarithmic ? 1 : max} step={logarithmic ? .002 : step} value={sliderValue}
         onChange={e => control.update(logarithmic ? min * Math.pow(max / min, Number(e.target.value)) : Number(e.target.value))} />
