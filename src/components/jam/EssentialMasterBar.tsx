@@ -27,7 +27,7 @@ import {
 import { JamEngine, SCENES } from '../../engine/jam/JamEngine';
 import { MasterAudio } from '../../engine/audio/audioContext';
 import { noteName } from './PianoRoll';
-import type { JamPosition, JamSession, ChordPattern, ChordPace, ChordLoopMode } from '../../types/jam';
+import type { JamPosition, JamSession, ChordPattern, ChordPace, ChordLoopMode, MidiFeelMode, VoicingFamily } from '../../types/jam';
 import type { MusicalScale } from '../../types';
 import type { ViewDensityMode } from './WorkspaceBar';
 import type { RecorderState } from '../../engine/audio/recorder';
@@ -42,6 +42,7 @@ import {
   type UiEdition,
 } from '../../types/ui';
 import { getSceneDisplay, getSequenceBlockLabel } from '../../engine/jam/minimalCatalog';
+import { getChordPatternOptions, MIDI_FEEL_OPTIONS, VOICING_FAMILY_OPTIONS } from '../layouts/LayoutShared';
 
 const SCALES: [MusicalScale, string][] = [
   ['dorian', 'Dorian'],
@@ -342,7 +343,7 @@ export function EssentialMasterBar({
             <div className="scene-picker-container" title={uiEdition === 'minimal' ? 'Switch scene preset' : 'Kuratierte Klangwelt / Szene direkt wechseln'}>
               <select
                 aria-label={uiEdition === 'minimal' ? 'Select Scene' : 'Preset auswählen'}
-                value={session.sceneId || 'moss-pulse'}
+                value={currentSceneIndex >= 0 ? session.sceneId : (SCENES[0]?.id || 'subterranean-pulse')}
                 onChange={e => {
                   void engine.loadScene(e.target.value);
                 }}
@@ -963,20 +964,9 @@ export function EssentialMasterBar({
                   onChange={e => engine.setChordPattern(e.target.value as ChordPattern)}
                   aria-label={uiEdition === 'minimal' ? 'Chord pattern' : 'Akkordmuster'}
                 >
-                  <option value="pad">Pad</option>
-                  <option value="eternalDrone">Eternal Drone</option>
-                  <option value="wave">Wave</option>
-                  <option value="cathedralChoir">Cathedral</option>
-                  <option value="pulse">Pulse</option>
-                  <option value="broken">Arp</option>
-                  <option value="risingArp">Rising Arp</option>
-                  <option value="fallingArp">Falling Arp</option>
-                  <option value="pendulumArp">Pendulum</option>
-                  <option value="cluster">Cluster</option>
-                  <option value="euclidean">{uiEdition === 'minimal' ? 'Euclid' : 'Euklid'}</option>
-                  <option value="syncopated">Sync</option>
-                  <option value="offbeatEcho">Offbeat Echo</option>
-                  <option value="tripletFlow">Triplets</option>
+                  {getChordPatternOptions(uiEdition === 'minimal').map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </label>
 
@@ -992,6 +982,32 @@ export function EssentialMasterBar({
                   <option value="4-bars">{uiEdition === 'minimal' ? '4B' : '4T'}</option>
                   <option value="8-bars">{uiEdition === 'minimal' ? '8B' : '8T'}</option>
                   <option value="dynamic">Dyn</option>
+                </select>
+              </label>
+
+              <label className="mini-chord-pace-select" title={uiEdition === 'minimal' ? 'Chord voicing family' : 'Akkord-Voicing wählen'}>
+                <span className="mini-label">Voicing:</span>
+                <select
+                  value={session.voicingFamily || 'open9'}
+                  onChange={e => engine.setVoicingFamily(e.target.value as VoicingFamily)}
+                  aria-label={uiEdition === 'minimal' ? 'Voicing Family' : 'Akkord-Voicing'}
+                >
+                  {VOICING_FAMILY_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="mini-chord-pace-select" title={uiEdition === 'minimal' ? 'MIDI note feel & gate' : 'MIDI-Spielgefühl & Gate'}>
+                <span className="mini-label">Feel:</span>
+                <select
+                  value={session.midiFeel || 'human'}
+                  onChange={e => engine.setMidiFeel(e.target.value as MidiFeelMode)}
+                  aria-label={uiEdition === 'minimal' ? 'MIDI Feel' : 'MIDI-Spielgefühl'}
+                >
+                  {MIDI_FEEL_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </label>
 

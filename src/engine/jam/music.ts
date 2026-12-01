@@ -115,6 +115,11 @@ export const VOICING_FAMILIES: Record<VoicingFamily, ReadonlyArray<{ offsets: nu
     { offsets: [0, 4, 8], weight: 2.4, minMovement: 0 },
     { offsets: [0, 2, 4, 8], weight: 3.0, minMovement: 0 },
   ],
+  lofiOpen: [
+    { offsets: [0, 2, 4, 6], weight: 3.0, minMovement: 0 },
+    { offsets: [0, 2, 4, 6, 8], weight: 2.2, minMovement: 0 },
+    { offsets: [0, 2, 6, 8], weight: 2.0, minMovement: 0.45 },
+  ],
   quartal: [
     { offsets: [0, 3, 6], weight: 2.8, minMovement: 0 },
     { offsets: [0, 3, 6, 9], weight: 1.8, minMovement: 0.15 },
@@ -151,6 +156,70 @@ export function chordSuffix(intervals: number[]): string {
 export interface Harmony { degree: number; name: string; notes: number[]; root: number; index: number }
 export interface PlannedNote { layerId: string; note: number; velocity: number; durationBeats: number; microMs: number; offsetBeats?: number; channel?: number; /** Entered mid-phrase by an Evolve transition: use a short attack so it crossfades in. */ soft?: boolean; /** Secondary Dual-Chord voice routed to Chord B synth & mixer. */ subLayer?: 'chords_b' }
 interface ComposerRuntime { epoch: number; harmonyIndex: number; chordStepOffset?: number; harmony: Harmony; latchedHarmony?: Harmony | null; previousVoicing: number[]; frozen: Record<string, ClipNote[]>; frozenStarts: Record<string, number>; }
+const NEW_DRUM_ALGOS = new Set<RhythmAlgorithm>([
+  'chillhopBoomBap', 'softDustBeat', 'deepDubPulse', 'brokenDub',
+  'psybientGroove', 'cinematicHeart', 'shakerFlow16', 'organicFoley',
+]);
+
+function evaluateNewDrumStep(
+  algo: RhythmAlgorithm,
+  drum: 'kick' | 'snare' | 'hihat' | 'perc',
+  bar: number,
+  pos: number,
+  density: number,
+  movement: number,
+  rng: PRNG,
+): { prob: number; acc: number } {
+  const m7 = (bar * 16 + pos) % 7;
+  if (algo === 'chillhopBoomBap') {
+    if (drum === 'kick') return pos === 0 ? { prob: 1, acc: 0.92 } : pos === 10 ? { prob: 0.85, acc: 0.74 } : pos === 6 ? { prob: density * 0.45, acc: 0.50 } : pos === 7 && bar % 2 === 1 ? { prob: density * 0.40, acc: 0.44 } : { prob: 0, acc: 0 };
+    if (drum === 'snare') return [4, 12].includes(pos) ? { prob: 1, acc: 0.84 } : [3, 7, 11, 15].includes(pos) ? { prob: density * (0.20 + movement * 0.25), acc: 0.22 } : { prob: 0, acc: 0 };
+    if (drum === 'hihat') return pos % 2 === 0 ? { prob: 0.92, acc: pos % 4 === 2 ? 0.64 : 0.42 } : [5, 13].includes(pos) ? { prob: density * 0.28, acc: 0.20 } : { prob: 0, acc: 0 };
+    return [2, 11, 15].includes(pos) ? { prob: density * 0.54, acc: 0.42 } : { prob: 0, acc: 0 };
+  }
+  if (algo === 'softDustBeat') {
+    if (drum === 'kick') return pos === 0 ? { prob: 1, acc: 0.88 } : pos === 8 ? { prob: 0.82, acc: 0.70 } : pos === 14 && bar % 2 === 1 ? { prob: density * 0.45, acc: 0.44 } : { prob: 0, acc: 0 };
+    if (drum === 'snare') return [4, 12].includes(pos) ? { prob: 0.92, acc: 0.68 } : pos === 15 && bar % 2 === 1 ? { prob: density * 0.28, acc: 0.20 } : { prob: 0, acc: 0 };
+    if (drum === 'hihat') return pos % 2 === 0 ? { prob: 0.85, acc: pos % 4 === 2 ? 0.50 : 0.30 } : { prob: 0, acc: 0 };
+    return [6, 10, 15].includes(pos) ? { prob: density * 0.48, acc: 0.34 } : { prob: 0, acc: 0 };
+  }
+  if (algo === 'deepDubPulse') {
+    if (drum === 'kick') return pos % 4 === 0 ? { prob: pos === 0 ? 1 : Math.max(0.85, 0.70 + density * 0.30), acc: pos === 0 ? 0.94 : 0.80 } : { prob: 0, acc: 0 };
+    if (drum === 'snare') return [11, 14].includes(pos) ? { prob: density * (pos === 11 ? 0.52 : 0.36), acc: pos === 11 ? 0.28 : 0.20 } : { prob: 0, acc: 0 };
+    if (drum === 'hihat') return [2, 6, 10, 14].includes(pos) ? { prob: 0.96, acc: pos === 6 || pos === 14 ? 0.62 : 0.48 } : [3, 11].includes(pos) && density > 0.65 ? { prob: density * 0.28, acc: 0.18 } : { prob: 0, acc: 0 };
+    return [3, 7, 11, 14].includes(pos) ? { prob: 0.45 + density * 0.40, acc: pos === 3 ? 0.52 : pos === 11 ? 0.44 : pos === 7 ? 0.36 : 0.26 } : { prob: 0, acc: 0 };
+  }
+  if (algo === 'brokenDub') {
+    if (drum === 'kick') return pos === 0 ? { prob: 1, acc: 0.92 } : [6, 10].includes(pos) ? { prob: 0.86, acc: 0.76 } : pos === 14 && bar % 2 === 1 ? { prob: density * 0.45, acc: 0.50 } : { prob: 0, acc: 0 };
+    if (drum === 'snare') return pos === 12 ? { prob: bar % 2 === 0 ? density * 0.65 : density * 0.35, acc: 0.36 } : pos === 15 ? { prob: density * 0.35, acc: 0.22 } : { prob: 0, acc: 0 };
+    if (drum === 'hihat') return [2, 4, 8, 11, 14].includes(pos) ? { prob: 0.72 + density * 0.25, acc: pos === 2 || pos === 14 ? 0.55 : 0.32 } : { prob: 0, acc: 0 };
+    return [3, 7, 13].includes(pos) ? { prob: 0.50 + density * 0.40, acc: 0.42 } : { prob: 0, acc: 0 };
+  }
+  if (algo === 'psybientGroove') {
+    if (drum === 'kick') return pos === 0 ? { prob: 1, acc: 0.90 } : pos === 10 ? { prob: 0.84, acc: 0.78 } : pos === 6 ? { prob: density * 0.65, acc: 0.68 } : { prob: 0, acc: 0 };
+    if (drum === 'snare') return pos === 8 ? { prob: 0.85, acc: 0.64 } : pos === 12 && bar % 2 === 1 ? { prob: density * 0.60, acc: 0.50 } : [3, 14].includes(pos) ? { prob: density * 0.26, acc: 0.22 } : { prob: 0, acc: 0 };
+    if (drum === 'hihat') return pos % 2 === 0 ? { prob: 0.85, acc: 0.42 } : (bar * 16 + pos) % 3 === 0 ? { prob: density * 0.62, acc: 0.30 } : { prob: 0, acc: 0 };
+    return [0, 3, 5].includes(m7) ? { prob: 0.55 + density * 0.40, acc: m7 === 0 ? 0.60 : 0.36 } : { prob: 0, acc: 0 };
+  }
+  if (algo === 'cinematicHeart') {
+    if (drum === 'kick') return pos === 0 ? { prob: 1, acc: 0.84 } : pos === 3 ? { prob: 0.82, acc: 0.48 } : pos === 8 && bar % 2 === 0 ? { prob: density * 0.60, acc: 0.58 } : { prob: 0, acc: 0 };
+    if (drum === 'snare') return pos === 12 ? { prob: density * 0.72, acc: 0.36 } : pos === 6 && bar % 2 === 1 ? { prob: density * 0.40, acc: 0.22 } : { prob: 0, acc: 0 };
+    if (drum === 'hihat') return [2, 6, 10, 14].includes(pos) ? { prob: density * 0.75, acc: 0.28 } : { prob: 0, acc: 0 };
+    return [0, 6, 11].includes(pos) ? { prob: density * 0.65, acc: 0.36 } : { prob: 0, acc: 0 };
+  }
+  if (algo === 'shakerFlow16') {
+    if (drum === 'kick') return pos % 4 === 0 ? { prob: pos === 0 ? 1 : 0.85, acc: pos === 0 ? 0.90 : 0.76 } : { prob: 0, acc: 0 };
+    if (drum === 'snare') return [4, 12].includes(pos) ? { prob: density * 0.72, acc: 0.42 } : pos === 15 ? { prob: density * 0.32, acc: 0.22 } : { prob: 0, acc: 0 };
+    if (drum === 'hihat') return pos % 2 === 0 ? { prob: 0.94, acc: pos % 4 === 2 ? 0.64 : 0.44 } : density > 0.30 ? { prob: Math.min(1, 0.42 + density * 0.55), acc: pos % 4 === 3 ? 0.34 : 0.22 } : { prob: 0, acc: 0 };
+    return [2, 5, 10, 13].includes(pos) ? { prob: 0.50 + density * 0.45, acc: 0.44 } : { prob: 0, acc: 0 };
+  }
+  // organicFoley
+  if (drum === 'kick') return pos === 0 ? { prob: 1, acc: 0.78 } : [7, 10].includes(pos) ? { prob: density * 0.55, acc: 0.52 } : { prob: 0, acc: 0 };
+  if (drum === 'snare') return [4, 11, 14].includes(pos) ? { prob: density * 0.58, acc: 0.32 } : { prob: 0, acc: 0 };
+  if (drum === 'hihat') return [1, 4, 6, 9, 12, 15].includes(pos) ? { prob: density * 0.62, acc: 0.28 + rng.next() * 0.16 } : { prob: 0, acc: 0 };
+  return [0, 2, 5, 7, 9, 11, 13, 15].includes(pos) ? { prob: density * 0.68, acc: 0.30 + rng.next() * 0.28 } : { prob: 0, acc: 0 };
+}
+
 /** Deterministic musical decisions; audio and MIDI both consume the returned notes. */
 export class JamComposer {
   private epoch = 0; private harmonyIndex = -1; private chordStepOffset = 0;
@@ -333,9 +402,15 @@ export class JamComposer {
     const normDegree = ((degree % scale.length) + scale.length) % scale.length;
     const root = scaleNote(session.root, session.scale, normDegree);
     let offsets = session.style === 'lofi' && scale.length >= 7 ? [0, 2, 4, 6] : [0, 4, 2];
-    if (session.style !== 'lofi' && scale.length >= 7) {
-      const pool = VOICINGS.filter(v => session.macros.movement >= v.minMovement);
-      offsets = pool.length ? pool[0].offsets : [0, 4, 2];
+    if (scale.length >= 7) {
+      const familyPool = session.voicingFamily ? VOICING_FAMILIES[session.voicingFamily] : null;
+      if (familyPool) {
+        const pool = familyPool.filter(v => session.macros.movement >= v.minMovement);
+        offsets = (pool.length ? pool : familyPool)[0].offsets;
+      } else if (session.style !== 'lofi') {
+        const pool = VOICINGS.filter(v => session.macros.movement >= v.minMovement);
+        offsets = pool.length ? pool[0].offsets : [0, 4, 2];
+      }
     }
     const layer = session.layers.find(l => l.role === 'chords');
     const notes = voiceLead(offsets.map(n => scaleNote(session.root, session.scale, normDegree + n)), this.previousVoicing, layer?.settings.minNote ?? session.root, layer?.settings.maxNote ?? session.root + 25);
@@ -498,6 +573,54 @@ export class JamComposer {
           for (let step = 0; step < length; step += halfSteps) {
             const p = step % (halfSteps * 2) === 0 ? fit(session.root - 12) : fit(session.root - 5);
             add(step, p, halfSteps / 4, 0.38, false, 12);
+          }
+        } else if (style === 'evolvingFifths') {
+          const rootNote = fit(harmony.root - 12);
+          const fifthNote = fit(harmony.root - 5);
+          const upperFifth = fit(scaleNote(session.root, session.scale, harmony.degree + 4) + 12);
+          add(0, rootNote, dur, 0.42, false, 0);
+          if (fifthNote !== rootNote && density > 0.24) add(0, fifthNote, dur, 0.28, false, 16);
+          if (upperFifth !== rootNote && upperFifth !== fifthNote && density > 0.35) {
+            if (length >= 32) {
+              const half = Math.floor(length / 2);
+              add(half, upperFifth, dur / 2 + 0.12, 0.22, false, 28);
+            } else {
+              add(0, upperFifth, dur, 0.20, false, 32);
+            }
+          }
+        } else if (style === 'warmSubBed') {
+          const subRoot = fit(session.root - 12);
+          const warmOct = fit(session.root);
+          const warmFifth = fit(session.root - 5);
+          add(0, subRoot, dur + 0.1, 0.44, false, 0);
+          if (warmOct !== subRoot && density > 0.25) add(0, warmOct, dur, 0.22, false, 14);
+          if (warmFifth !== subRoot && warmFifth !== warmOct && density > 0.42) add(0, warmFifth, dur, 0.20, false, 28);
+        } else if (style === 'crystallineHalo') {
+          const baseRoot = fit(harmony.root - 12);
+          const upper1 = fit((harmony.notes[1] ?? harmony.notes[0] ?? harmony.root) + 12);
+          const upper2 = fit((harmony.notes[harmony.notes.length - 1] ?? harmony.root) + 12);
+          const ninthHalo = fit(scaleNote(session.root, session.scale, harmony.degree + 8) + 12);
+          add(0, baseRoot, dur, 0.30, false, 0);
+          if (upper1 !== baseRoot) add(0, upper1, dur, 0.32, false, 24);
+          if (upper2 !== baseRoot && upper2 !== upper1) {
+            const enter2 = length >= 32 ? Math.floor(length / 4) : 0;
+            add(enter2, upper2, (length - enter2) / 4, 0.26, false, 36);
+          }
+          if (ninthHalo !== baseRoot && ninthHalo !== upper1 && density > 0.4) {
+            const enter9 = length >= 32 ? Math.floor(length / 2) : 0;
+            add(enter9, ninthHalo, (length - enter9) / 4, 0.22, false, 44);
+          }
+        } else if (style === 'darkMonolith') {
+          const subRoot = fit(session.root - 12);
+          const lowFifth = fit(session.root - 5);
+          add(0, subRoot, dur + 0.15, 0.48, false, 0);
+          if (lowFifth !== subRoot && density > 0.22) add(0, lowFifth, dur + 0.1, 0.34, false, 10);
+          if (length >= 32 && density > 0.38) {
+            const half = Math.floor(length / 2);
+            const swellPitch = harmony.degree !== 0
+              ? fit(harmony.root - 12)
+              : fit(scaleNote(session.root - 12, session.scale, 5));
+            add(half, swellPitch, dur / 2 + 0.1, 0.26, false, 18);
           }
         } else {
           // rootFifth: Deep sub-fundamental anchor + harmonic fifth
@@ -695,6 +818,95 @@ export class JamComposer {
             if (enterStep < length) add(enterStep, fit(pitch + 12), (length - enterStep) / 4, 0.30, false, 20 + i * 18);
           });
         }
+      } else if (pattern === 'feltVoicing') {
+        const feltRoll = rng.range(24, 48);
+        const stride = lofi ? 16 : Math.min(32, chordStride);
+        for (let step = 0; step < length; step += stride) {
+          if (density <= 0 || (phraseIndex !== 0 && !rng.chance(Math.max(0.55, density)))) continue;
+          const dur = capDur(step, lofi ? 3.8 : Math.max(3.8, chordHoldBars * 3.8));
+          harmony.notes.forEach((pitch, i) => add(step, fit(pitch), dur, 0.43 - i * 0.03, false, i * feltRoll));
+          if (density > 0.35 && step + 10 < length && rng.chance(0.5 + movement * 0.35)) {
+            const compStep = step + (Math.floor(step / 16) % 2 === 0 ? 10 : 12);
+            if (compStep < length) {
+              harmony.notes.slice(-2).forEach((p, i) => add(compStep, fit(p), capDur(compStep, 1.8), 0.24 - i * 0.03, false, i * Math.round(feltRoll * 0.6)));
+            }
+          }
+        }
+      } else if (pattern === 'lofiSpread') {
+        const spreadRoll = rng.range(28, 56);
+        harmony.notes.forEach((pitch, i) => add(0, fit(pitch), capDur(0, Math.max(3.8, chordHoldBars * 3.8)), 0.46 - i * 0.03, false, i * spreadRoll));
+        for (let bar = 1; bar < phraseBars; bar++) {
+          if (density <= 0 || (bar % 2 === 1 && chordHoldBars >= 4 && !rng.chance(density * 0.6))) continue;
+          const barStep = bar * 16;
+          harmony.notes.slice(-3).forEach((pitch, i) => {
+            add(barStep, fit(pitch), capDur(barStep, 3.2), 0.32 - i * 0.03, false, i * Math.round(spreadRoll * 0.75));
+          });
+          if (density > 0.45 && bar % 2 === 0 && barStep + 14 < length && rng.chance(0.45 + movement * 0.35)) {
+            harmony.notes.slice(-2).forEach((pitch, i) => add(barStep + 14, fit(pitch), capDur(barStep + 14, 1.1), 0.22 - i * 0.02, false, i * 16));
+          }
+        }
+      } else if (pattern === 'dubStabDelay') {
+        // Leave step 0 (and all quarter-note kick beats) open for the kick; strike offbeat stabs + dotted-8th tape echoes
+        for (let bar = 0; bar < phraseBars; bar++) {
+          if (density <= 0) continue;
+          const primaryPos = bar % 2 === 0 ? 2 : 6;
+          const echoSteps = primaryPos === 2 ? [2, 5, 10, 14] : [6, 9, 14];
+          echoSteps.forEach((pos, si) => {
+            if (si === 1 && (density <= 0.22 || !rng.chance(Math.min(1, 0.55 + density * 0.45)))) return;
+            if (si >= 2 && (density <= 0.38 || !rng.chance(Math.min(1, 0.35 + density * 0.55)))) return;
+            const absStep = bar * 16 + pos;
+            if (absStep >= length) return;
+            const voicing = si >= 2 ? harmony.notes.slice(-2) : harmony.notes.slice(-3);
+            const dur = capDur(absStep, si === 0 ? 0.34 : 0.28);
+            const baseVel = si === 0 ? 0.54 : si === 1 ? 0.35 : si === 2 ? 0.25 : 0.18;
+            voicing.forEach((pitch, i) => add(absStep, fit(pitch), dur, Math.max(0.14, baseVel - i * 0.03), false, i * (si === 0 ? 6 : 8)));
+          });
+        }
+      } else if (pattern === 'analogHorizon') {
+        const horizonRoll = rng.range(38, 72);
+        harmony.notes.forEach((pitch, i) => add(0, fit(pitch), maxChordDur + 0.08, 0.48 - i * 0.03, false, i * horizonRoll));
+        if (length >= 16) {
+          const midStep = length >= 32 ? Math.floor(length / 2) : 8;
+          harmony.notes.slice(-2).forEach((pitch, i) => {
+            add(midStep, fit(pitch + 12), (length - midStep) / 4, 0.26 - i * 0.03, false, 45 + i * 32);
+          });
+        }
+        if (phraseBars >= 4 && density > 0.5) {
+          const breathStep = 24;
+          if (breathStep < length) {
+            add(breathStep, fit(harmony.notes[1] ?? harmony.notes[0]), capDur(breathStep, 3.4), 0.24, false, 32);
+          }
+        }
+      } else if (pattern === 'sequencerRipple') {
+        const ripplePool = [...new Set([
+          ...harmony.notes.map(p => fit(p)),
+          ...(harmony.notes.length > 2 ? [fit(harmony.notes[1] + 12)] : []),
+        ])].filter(Number.isFinite);
+        const pool = ripplePool.length ? ripplePool : harmony.notes.map(p => fit(p));
+        harmony.notes.slice(0, 2).forEach((pitch, i) => add(0, fit(pitch), Math.min(maxChordDur, 4.0), 0.36 - i * 0.03, false, i * 24));
+        const slots = density < 0.45 ? [0, 4, 6, 10, 14] : [0, 3, 6, 10, 12, 14];
+        for (let bar = 0; bar < phraseBars; bar++) {
+          slots.forEach((pos, idx) => {
+            const absStep = bar * 16 + pos;
+            if (absStep >= length) return;
+            if (bar > 0 && pos !== 0 && !rng.chance(Math.min(1, 0.45 + density * 0.55))) return;
+            const pitch = pool[(bar * slots.length + idx) % pool.length];
+            add(absStep, pitch, capDur(absStep, 2.2 + rng.range(0, 0.7)), pos === 0 ? 0.44 : 0.34, false, rng.range(6, 18));
+          });
+        }
+      } else if (pattern === 'fifthDronePad') {
+        const root = fit(harmony.root);
+        const fifth = fit(scaleNote(session.root, session.scale, harmony.degree + 4));
+        const upperOct = fit(harmony.root + 12);
+        const ninth = fit(scaleNote(session.root, session.scale, harmony.degree + 8));
+        const openVoices = [...new Set([root, fifth, upperOct, ...(density > 0.55 ? [ninth] : [])])].filter(Number.isFinite);
+        openVoices.forEach((pitch, i) => add(0, pitch, maxChordDur + 0.08, 0.48 - i * 0.04, false, i * rng.range(30, 62)));
+        if (length >= 32 && density > 0.32) {
+          const midStep = Math.floor(length / 2);
+          [fifth, ninth].filter((p, idx, arr) => Number.isFinite(p) && arr.indexOf(p) === idx).forEach((pitch, i) => {
+            add(midStep, pitch, (length - midStep) / 4, 0.24 - i * 0.03, false, 34 + i * 24);
+          });
+        }
       } else {
         // 'pad' (Living atmospheric pad) or default lo-fi / ambient
         const stride = lofi ? 16 : chordStride;
@@ -800,7 +1012,7 @@ export class JamComposer {
         }
         const secPattern: ChordPattern = s.secondaryPattern || (pattern === 'pad' ? 'wave' : pattern === 'wave' ? 'pad' : 'wave');
 
-        if (secPattern === 'wave') {
+        if (secPattern === 'wave' || secPattern === 'lofiSpread' || secPattern === 'feltVoicing') {
           // Ethereal cascading counter-swell entering gently across the phrase
           for (let bar = 0; bar < phraseBars; bar += 2) {
             secVoicing.forEach((pitch, idx) => {
@@ -809,7 +1021,7 @@ export class JamComposer {
               addSecondary(stepPos, pitch, lofi ? 3.4 : 6.2 + rng.range(0, 1.5), 0.38 - idx * 0.03, 26 + idx * 20);
             });
           }
-        } else if (secPattern === 'pad') {
+        } else if (secPattern === 'pad' || secPattern === 'analogHorizon' || secPattern === 'fifthDronePad') {
           // Antiphonal counter-pad: blooms smoothly on beat 3 (step 8) bridging the harmonic space
           for (let bar = 0; bar < phraseBars; bar += Math.max(2, Math.min(4, chordHoldBars))) {
             const enterStep = bar * 16 + 8;
@@ -817,7 +1029,7 @@ export class JamComposer {
               addSecondary(enterStep, pitch, Math.max(3.6, chordHoldBars * 3.6), 0.40 - idx * 0.03, 30 + idx * 24);
             });
           }
-        } else if (secPattern === 'broken') {
+        } else if (secPattern === 'broken' || secPattern === 'sequencerRipple') {
           // Delicate sparse celesta / felt-piano / glass notes in the upper register
           const slots = [4, 12];
           for (let bar = 0; bar < phraseBars; bar++) {
@@ -827,7 +1039,7 @@ export class JamComposer {
               addSecondary(bar * 16 + slot, pitch, 3.0 + rng.range(0, 1.0), 0.34, 20 + si * 12);
             });
           }
-        } else if (secPattern === 'pulse' || secPattern === 'syncopated' || secPattern === 'euclidean') {
+        } else if (secPattern === 'pulse' || secPattern === 'syncopated' || secPattern === 'euclidean' || secPattern === 'dubStabDelay') {
           // Gentle interlocking stereo counter-pulses on beat 2.5 and 4 (steps 6, 12)
           const counterSlots = [6, 12];
           for (let bar = 0; bar < phraseBars; bar += 2) {
@@ -1045,6 +1257,95 @@ export class JamComposer {
             add(step, fit(pitch), Math.min(1.25, (length - step) / 4), idx % 3 === 0 ? 0.76 : 0.52, false);
           }
         }
+      } else if (bassStyle === 'lofiPocket') {
+        // Warm pocket leaving beats 2 (step 4) and 4 (step 12) completely open for the snare
+        if (density > 0) {
+          for (let bar = 0; bar < length; bar += 16) {
+            const barIdx = Math.floor(bar / 16);
+            const rootPitch = fit(harmony.root);
+            const fifthPitch = fit(scaleNote(session.root, session.scale, harmony.degree + 4));
+            add(bar + 0, rootPitch, 0.90, 0.80, false, rng.range(4, 12));
+            if (density > 0.28) {
+              const pushStep = barIdx % 2 === 1 && rng.chance(0.45) ? 7 : 6;
+              const pushPitch = barIdx % 2 === 1 && rng.chance(0.55) ? fifthPitch : rootPitch;
+              add(bar + pushStep, pushPitch, pushStep === 7 ? 0.85 : 1.05, 0.60, false, rng.range(6, 16));
+            }
+            if (density > 0.45 && rng.chance(0.75)) {
+              const preSnarePitch = rng.chance(0.5) ? fit(scaleNote(session.root, session.scale, harmony.degree + 2)) : rootPitch;
+              add(bar + 10, preSnarePitch, 0.42, 0.48, false, rng.range(6, 16));
+            }
+            if (density > 0.40 && rng.chance(0.7 + movement * 0.2)) {
+              const pickupStep = rng.chance(0.65) ? 14 : 15;
+              const pickupOff = rng.chance(0.6) ? -1 : 4;
+              add(bar + pickupStep, fit(scaleNote(session.root, session.scale, harmony.degree + pickupOff)), 0.42, 0.50, false, rng.range(8, 18));
+            }
+          }
+        }
+      } else if (bassStyle === 'psybientRolling') {
+        // Velvety 16th-note rolling sub leaving beat anchors (step % 4 === 0) open for kick
+        if (density > 0) {
+          const rootPitch = fit(harmony.root);
+          const fifthPitch = fit(scaleNote(session.root, session.scale, harmony.degree + 4));
+          for (let step = 0; step < length; step++) {
+            const beatSub = step % 4;
+            if (beatSub === 0) continue;
+            if (density < 0.35 && beatSub === 1) continue;
+            const pitch = !holdSingleChord && movement > 0.45 && step % 16 === 15 ? fifthPitch : rootPitch;
+            const accent = beatSub === 1 ? 0.42 : beatSub === 2 ? 0.50 : 0.56;
+            add(step, pitch, 0.23, accent, false);
+          }
+        }
+      } else if (bassStyle === 'analogSeq8') {
+        if (density > 0) {
+          const degSeq = [0, 0, 4, 0, 2, 4, 0, 7];
+          for (let step = 0, idx = 0; step < length; step += 2, idx++) {
+            if (step % 8 !== 0 && density < 0.45 && !rng.chance(clamp(density * 1.5, 0.3, 1))) continue;
+            const off = holdSingleChord ? (idx % 4 === 2 ? 4 : 0) : degSeq[idx % degSeq.length];
+            const pitch = off === 7 ? harmony.root + 12 : scaleNote(session.root, session.scale, harmony.degree + off);
+            add(step, fit(pitch), 0.44, step % 16 === 0 ? 0.78 : idx % 2 === 0 ? 0.60 : 0.46, false);
+          }
+        }
+      } else if (bassStyle === 'dubSubDrop') {
+        if (density > 0) {
+          const rootPitch = fit(harmony.root);
+          const fifthPitch = holdSingleChord ? rootPitch : fit(scaleNote(session.root, session.scale, harmony.degree + 4));
+          for (let bar = 0; bar < length; bar += 16) {
+            const barIdx = Math.floor(bar / 16);
+            add(bar + 0, rootPitch, 2.25, 0.84, false);
+            if (density > 0.25) {
+              add(bar + 10, barIdx % 2 === 1 && movement > 0.35 ? fifthPitch : rootPitch, 1.25, 0.62, false);
+            }
+            if (density > 0.6 && barIdx % 2 === 1) {
+              add(bar + 6, rootPitch, 0.85, 0.50, false);
+            }
+          }
+        }
+      } else if (bassStyle === 'warmGlide') {
+        // Overlapping full legato bass sustained seamlessly across holds
+        if (density > 0) {
+          const holdSteps = Math.max(16, (chordSlotHoldBars ?? 2) * 16);
+          const stride = Math.min(16, holdSteps);
+          for (let step = 0; step < length; step += stride) {
+            const barIdx = Math.floor(step / 16);
+            const pitch = (holdSingleChord || barIdx % 2 === 0 || !rng.chance(0.45 + movement * 0.35))
+              ? harmony.root
+              : scaleNote(session.root, session.scale, harmony.degree + 4);
+            const dur = Math.min(stride / 4 + 0.18, (length - step) / 4 + 0.12);
+            add(step, fit(pitch), dur, step === 0 ? 0.72 : 0.56, false);
+          }
+        }
+      } else if (bassStyle === 'brokenSub') {
+        if (density > 0) {
+          const rootPitch = fit(harmony.root);
+          const fifthPitch = holdSingleChord ? rootPitch : fit(scaleNote(session.root, session.scale, harmony.degree + 4));
+          for (let bar = 0; bar < length; bar += 16) {
+            const oddBar = Math.floor(bar / 16) % 2 === 1;
+            add(bar + 0, rootPitch, 0.68, 0.78, false);
+            if (density > 0.25) add(bar + (oddBar ? 3 : 6), rootPitch, 0.85, 0.62, false);
+            if (density > 0.35) add(bar + (oddBar ? 10 : 11), fifthPitch, 0.55, 0.56, false);
+            if (!oddBar && density > 0.48) add(bar + 14, fit(movement > 0.5 ? harmony.root + 12 : rootPitch), 0.38, 0.48, false);
+          }
+        }
       } else {
         // pedal: 100% seamless legato note per hold (zero gap before next note)
         const holdSteps = Math.max(16, (chordSlotHoldBars ?? 2) * 16);
@@ -1060,6 +1361,17 @@ export class JamComposer {
       const mStyle: MelodyStyle = s.melodyStyle ?? (lofi ? 'lofiHook' : 'motif');
       if (mStyle === 'off' || density <= 0) return notes;
       const hasCustomMotif = Boolean(session.customMotifNotes && session.customMotifNotes.length > 0);
+      const chordPcs = new Set(harmony.notes.map(n => ((n % 12) + 12) % 12));
+      const snapToChord = (targetMidi: number): number => {
+        const scale = SCALE_INTERVALS[session.scale] || SCALE_INTERVALS.dorian;
+        const candidates: number[] = [];
+        for (let n = s.minNote; n <= s.maxNote; n++) {
+          const pc = ((n % 12) + 12) % 12;
+          if (chordPcs.has(pc) && scale.includes(((n - session.root) % 12 + 12) % 12)) candidates.push(n);
+        }
+        if (!candidates.length) return fit(targetMidi);
+        return candidates.sort((a, b) => Math.abs(a - targetMidi) - Math.abs(b - targetMidi))[0];
+      };
 
       if (!hasCustomMotif && (mStyle === 'endlessStream' || mStyle === 'arpCascade' || mStyle === 'pentatonicFlow' || mStyle === 'berlinLead' || mStyle === 'cinematicArc' || mStyle === 'callResponse')) {
         const sRng = new PRNG(streamSeed(session.seed, `mel-stream-${mStyle}-${session.sceneId}`, epoch + phraseIndex));
@@ -1094,10 +1406,87 @@ export class JamComposer {
         return notes;
       }
 
+      if (!hasCustomMotif && (mStyle === 'feltPhrase' || mStyle === 'warmPluckHook' || mStyle === 'analogSeq16' || mStyle === 'filterWaveSeq' || mStyle === 'dubDelayArp' || mStyle === 'glassHarmonics' || mStyle === 'counterMelody' || mStyle === 'poly7Stream')) {
+        const mSeqRng = new PRNG(streamSeed(session.seed, `mel-new-${mStyle}-${session.sceneId}`, epoch + Math.floor(phraseIndex / 2)));
+        const variant = epoch % 2;
+        const posByStyle = (): number[][] => {
+          if (mStyle === 'analogSeq16') {
+            return [density >= 0.42
+              ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+              : [0, 2, 3, 4, 6, 8, 10, 11, 12, 14]];
+          }
+          if (mStyle === 'filterWaveSeq') {
+            return [density > 0.55 ? [0, 2, 4, 6, 7, 8, 10, 12, 14, 15] : [0, 2, 4, 6, 8, 10, 12, 14]];
+          }
+          if (mStyle === 'poly7Stream') {
+            return [density < 0.25 ? [0, 4, 8, 12] : [0, 2, 4, 6, 8, 10, 12, 14]];
+          }
+          if (mStyle === 'dubDelayArp') {
+            return variant === 0 ? [[2, 5, 8, 11, 14], [0, 3, 6, 11, 14]] : [[0, 3, 6, 9, 12, 15], [2, 5, 8, 12, 15]];
+          }
+          if (mStyle === 'glassHarmonics') {
+            return [density > 0.52 ? [0, 4, 10, 14] : [0, 6, 12]];
+          }
+          if (mStyle === 'warmPluckHook') {
+            return [[0, 3, 6, 10, 12, 14], [2, 6, 8, 11, 14]];
+          }
+          if (mStyle === 'counterMelody') {
+            return [[0, 4, 6, 10, 12], [0, 2, 6, 8, 14]];
+          }
+          return [[0, 3, 6, 10, 14], [0, 4, 8, 12]]; // feltPhrase
+        };
+        const offsetByStyle: Record<string, number[]> = {
+          feltPhrase: variant === 0 ? [0, 2, 4, 5, 4, 2] : [4, 2, 0, 2, 5, 4],
+          warmPluckHook: variant === 0 ? [0, 4, 2, 6, 4, 2] : [2, 4, 7, 4, 2, 0],
+          analogSeq16: variant === 0 ? [0, 2, 4, 7, 4, 2] : [0, 4, 2, 6, 4, 7],
+          filterWaveSeq: [0, 2, 4, 5, 7, 5, 4, 2],
+          dubDelayArp: variant === 0 ? [0, 4, 2, 7, 4] : [2, 4, 7, 4, 6],
+          glassHarmonics: [0, 4, 7, 8, 4, 7],
+          counterMelody: variant === 0 ? [2, 4, 5, 4, 2, 6] : [4, 5, 2, 4, 6, 4],
+          poly7Stream: [0, 2, 4, 5, 4, 2, 1],
+        };
+        const barPatterns = posByStyle();
+        const offsets = offsetByStyle[mStyle];
+        const shift = mSeqRng.rangeInt(0, offsets.length - 1);
+        let polyIdx = 0;
+        for (let bar = 0; bar < s.phraseBars; bar++) {
+          const barPos = barPatterns[bar % barPatterns.length];
+          barPos.forEach((pos, idx) => {
+            const gapBeats = Math.max(0.25, ((barPos[idx + 1] ?? 16) - pos) / 4);
+            const dur = mStyle === 'analogSeq16'
+              ? 0.22 + movement * 0.14
+              : mStyle === 'dubDelayArp'
+                ? mSeqRng.pick([0.5, 0.75, 1.25, 1.75])
+                : mStyle === 'glassHarmonics'
+                  ? Math.min(5.5, gapBeats * 1.18)
+                  : mStyle === 'feltPhrase' || mStyle === 'counterMelody'
+                    ? Math.min(4.5, gapBeats * 0.96)
+                    : mStyle === 'warmPluckHook'
+                      ? Math.min(3.0, gapBeats * 0.78)
+                      : gapBeats * 0.88;
+            const seqStep = mStyle === 'poly7Stream' || mStyle === 'analogSeq16' ? polyIdx : idx + bar + shift;
+            const deg = harmony.degree + offsets[seqStep % offsets.length];
+            const rawPitch = scaleNote(session.root + 12, session.scale, deg);
+            const strong = pos === 0 || pos === 8;
+            const pitch = strong && mStyle !== 'analogSeq16' && mStyle !== 'filterWaveSeq' ? snapToChord(rawPitch) : fit(rawPitch);
+            let accent = 0.55;
+            if (mStyle === 'analogSeq16') accent = polyIdx % 3 === 0 ? 0.78 : 0.44;
+            else if (mStyle === 'filterWaveSeq') accent = 0.38 + 0.36 * (0.5 - 0.5 * Math.cos((idx / Math.max(1, barPos.length)) * Math.PI * 2));
+            else if (mStyle === 'dubDelayArp') accent = idx === 0 ? 0.74 : idx === 1 ? 0.52 : idx === 2 ? 0.62 : 0.38;
+            else if (mStyle === 'poly7Stream') accent = polyIdx % 7 === 0 ? 0.76 : 0.46;
+            else accent = strong ? 0.70 : 0.44 + 0.14 * Math.sin(idx + bar);
+            const micro = (mStyle === 'feltPhrase' || mStyle === 'warmPluckHook') ? mSeqRng.range(6, 18) : undefined;
+            add(bar * 16 + pos, pitch, dur, accent, true, micro);
+            polyIdx++;
+          });
+        }
+        return notes;
+      }
+
       if (!hasCustomMotif && mStyle === 'ostinato') {
         const cycle16 = Math.floor(phraseIndex / 4);
         const ostRng = new PRNG(streamSeed(session.seed, `ost-${session.sceneId}`, epoch + (epoch === 0 ? 0 : cycle16)));
-        const use16 = session.sceneId === 'solar-fields-orbit' || (density > 0.62 && movement > 0.48);
+        const use16 = session.sceneId === 'solar-fields-orbit' || session.sceneId === 'amber-sequencer' || session.sceneId === 'biosphere-bloom' || (density > 0.62 && movement > 0.48);
         const positions = use16 ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : [0, 2, 4, 6, 8, 10, 12, 14];
         const presets8 = [[0, 2, 1, 3, 0, 2, 1, 4], [0, 1, 2, 0, 3, 2, 1, 2], [0, 2, 4, 2, 1, 3, 2, 0]];
         const presets16 = [[0, 2, 1, 3, 0, 2, 4, 2, 0, 1, 2, 3, 4, 2, 1, 0], [0, 1, 2, 4, 2, 1, 0, 2, 3, 2, 1, 0, 2, 4, 2, 1]];
@@ -1120,7 +1509,7 @@ export class JamComposer {
       // Motif Engine ('motif' | 'bellDrops' | 'neoclassical' | 'lofiHook') - continuous singing stream
       const mRng = new PRNG(streamSeed(session.seed, `motif-${session.sceneId}`, epoch));
       const cellPool = mStyle === 'bellDrops'
-        ? [[0, 4, 8, 12], [0, 6, 10, 14], [2, 6, 10, 14], [0, 3, 8, 12], [0, 4, 10, 12], [1, 6, 9, 14], [0, 5, 9, 13], [0, 4, 7, 11, 14]]
+        ? [[0, 4, 8, 12], [0, 6, 10, 14], [2, 6, 8, 14], [0, 3, 8, 12], [0, 4, 10, 12], [0, 6, 9, 14], [0, 5, 8, 13], [0, 4, 7, 11, 14]]
         : mStyle === 'lofiHook'
           ? [[0, 4, 6, 10, 14], [0, 3, 6, 8, 12], [0, 3, 8, 10, 14], [0, 6, 9, 10, 14], [0, 4, 8, 9, 12], [2, 6, 8, 11, 14], [0, 4, 7, 10, 14], [0, 5, 8, 11, 14]]
           : mStyle === 'neoclassical'
@@ -1150,18 +1539,6 @@ export class JamComposer {
             prevOff = nextOff;
             return { pos, degreeOffset: nextOff };
           });
-
-      const chordPcs = new Set(harmony.notes.map(n => ((n % 12) + 12) % 12));
-      const snapToChord = (targetMidi: number): number => {
-        const scale = SCALE_INTERVALS[session.scale] || SCALE_INTERVALS.dorian;
-        const candidates: number[] = [];
-        for (let n = s.minNote; n <= s.maxNote; n++) {
-          const pc = ((n % 12) + 12) % 12;
-          if (chordPcs.has(pc) && scale.includes(((n - session.root) % 12 + 12) % 12)) candidates.push(n);
-        }
-        if (!candidates.length) return fit(targetMidi);
-        return candidates.sort((a, b) => Math.abs(a - targetMidi) - Math.abs(b - targetMidi))[0];
-      };
 
       const cycle16 = Math.floor(phraseIndex / 4);
       const octaveLift = epoch === 0 && cycle16 % 2 === 1 ? 7 : 0;
@@ -1216,6 +1593,22 @@ export class JamComposer {
     } else {
       const drum = layer.drumVoice || 'perc'; const midi = s.drumPatch?.midiNote !== undefined ? Math.round(clamp(s.drumPatch.midiNote, 0, 127)) : Math.round(clamp({ kick: 36, snare: 38, hihat: 42, perc: 37 }[drum], s.minNote, s.maxNote));
       const drumAlgo: RhythmAlgorithm = s.rhythmAlgorithm || 'composed';
+      if (NEW_DRUM_ALGOS.has(drumAlgo)) {
+        if (density <= 0) return notes;
+        for (let bar = 0; bar < s.phraseBars; bar++) {
+          for (let pos = 0; pos < 16; pos++) {
+            const { prob, acc } = evaluateNewDrumStep(drumAlgo, drum, bar, pos, density, movement, rng);
+            if (prob > 0 && rng.chance(prob)) {
+              let notePitch = midi;
+              if (drumAlgo === 'organicFoley' && drum === 'perc' && rng.chance(0.30)) {
+                notePitch = clamp(midi + (rng.chance(0.5) ? 2 : -2), s.minNote, s.maxNote);
+              }
+              add(bar * 16 + pos, notePitch, drum === 'hihat' ? 0.12 : 0.22, acc);
+            }
+          }
+        }
+        return notes;
+      }
       if (['fourOnFloor', 'twoStep', 'halftime', 'tribalPoly', 'minimalClick', 'rolling16'].includes(drumAlgo)) {
         if (density <= 0) return notes;
         for (let bar = 0; bar < s.phraseBars; bar++) {
@@ -1269,20 +1662,21 @@ export class JamComposer {
           const bassBar = bar % 2 === 1;
           const isFillBar = bar === s.phraseBars - 1;
           if (drum === 'kick') {
-            probability = pos % 4 === 0 ? (pos === 0 ? 1 : 0.65 + density * 0.35) : (pos === 14 && bassBar ? density * movement * 0.35 : (isFillBar && pos === 15 && density > 0.6 ? 0.45 : 0));
-            accent = pos === 0 ? 0.95 : pos === 14 ? 0.45 : 0.78;
+            probability = pos % 4 === 0 ? (pos === 0 ? 1 : 0.75 + density * 0.25) : (pos === 14 && bassBar ? density * movement * 0.30 : (isFillBar && pos === 15 && density > 0.65 ? 0.35 : 0));
+            accent = pos === 0 ? 0.95 : pos === 14 ? 0.42 : 0.80;
           }
           if (drum === 'snare') {
-            probability = pos === 12 ? density * 0.75 : pos === 4 ? density * 0.35 : (isFillBar && [14, 15].includes(pos) ? density * movement * 0.4 : 0);
-            accent = pos === 12 ? 0.45 : 0.25;
+            // Lean toward deep dub: soft, sparse dub rim-echo texture instead of a loud electro 2&4 backbeat
+            probability = pos === 12 ? density * 0.38 : pos === 11 ? density * 0.24 : pos === 4 ? density * 0.14 : (isFillBar && pos === 14 ? density * movement * 0.28 : 0);
+            accent = pos === 12 ? 0.30 : 0.20;
           }
           if (drum === 'hihat') {
-            probability = [2, 6, 10, 14].includes(pos) ? 0.95 : density * (0.35 + movement * 0.45);
+            probability = [2, 6, 10, 14].includes(pos) ? 0.95 : density * (0.30 + movement * 0.42);
             accent = [6, 14].includes(pos) ? 0.58 : pos % 2 === 0 ? 0.35 : 0.18;
           }
           if (drum === 'perc') {
-            probability = [3, 7, 11, 14].includes(pos) ? density * 0.68 : (isFillBar && [13, 15].includes(pos) ? density * 0.4 : 0);
-            accent = pos === 11 ? 0.55 : 0.3;
+            probability = [3, 7, 11, 14].includes(pos) ? density * 0.68 : (isFillBar && [13, 15].includes(pos) ? density * 0.38 : 0);
+            accent = pos === 11 ? 0.48 : 0.28;
           }
         } else if (lofi) {
           const isFillBar = bar === s.phraseBars - 1;

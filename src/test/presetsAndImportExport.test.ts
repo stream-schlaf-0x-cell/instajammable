@@ -4,8 +4,8 @@ import { JamEngine, SCENES } from '../engine/jam/JamEngine';
 import { sanitizeAtmosphere } from '../engine/jam/sound';
 import { clipToMidi } from '../engine/jam/clipMidi';
 
-test('Standardized presets: 24 presets with diverse genres and strictly capped atmosphere', () => {
-  assert.equal(SCENES.length, 24, 'Expected 24 standardized factory scenes');
+test('Standardized presets: 16 curated presets with diverse genres and strictly capped atmosphere', () => {
+  assert.equal(SCENES.length, 16, 'Expected 16 curated factory scenes');
 
   const engine = new JamEngine();
 

@@ -151,23 +151,28 @@ test('Macro Automation opt-in allows arrangement and sequencer macro updates whi
 test('Rhythm pool presets update drum algorithms, density and swing live', () => {
   const engine = new JamEngine(createSession('moss-pulse'));
 
-  // Test CBL Psybient preset
-  assert.ok(RHYTHM_POOL.length >= 7, 'rhythm pool has at least 7 curated presets');
-  const cbl = findRhythmPreset('cbl-psybient')!;
-  assert.ok(cbl, 'CBL preset exists');
+  // Test 7/8 Psybient preset
+  assert.equal(RHYTHM_POOL.length, 12, 'rhythm pool has 12 curated presets');
+  const psybient = findRhythmPreset('cbl-psybient')!;
+  assert.ok(psybient, '7/8 Psybient preset exists');
   engine.applyRhythmPreset('cbl-psybient');
   let session = engine.getState();
-  assert.equal(session.swing, cbl.swing);
+  assert.equal(session.swing, psybient.swing);
   const hihat = session.layers.find(l => l.id === 'hihat')!;
-  assert.equal(hihat.settings.rhythmAlgorithm, 'polymetric', 'CBL uses polymetric hi-hat');
+  assert.equal(hihat.settings.rhythmAlgorithm, 'polymetric', '7/8 Psybient uses polymetric hi-hat');
   const perc = session.layers.find(l => l.id === 'perc')!;
-  assert.equal(perc.settings.rhythmAlgorithm, 'densityBurst', 'CBL uses densityBurst perc');
+  assert.equal(perc.settings.rhythmAlgorithm, 'densityBurst', '7/8 Psybient uses densityBurst perc');
 
-  // Test Aes Dana Dub preset
+  // Test Hypnotic 4/4 Deep Dub preset
   engine.applyRhythmPreset('aes-dana-dub');
   session = engine.getState();
   const kick = session.layers.find(l => l.id === 'kick')!;
-  assert.ok(kick.settings.density >= 0.9, 'Aes Dana has solid 4-on-the-floor kick');
+  assert.ok(kick.settings.density >= 0.9, 'Hypnotic 4/4 Deep Dub has solid 4-on-the-floor kick');
+
+  // Test Chillhop Pocket preset (new expanded rhythm pool)
+  engine.applyRhythmPreset('chillhop-pocket');
+  session = engine.getState();
+  assert.equal(session.layers.find(l => l.id === 'kick')!.settings.rhythmAlgorithm, 'chillhopBoomBap');
 
   // Test Euclidean Interlock preset
   engine.applyRhythmPreset('euclidean-interlock');
@@ -184,15 +189,15 @@ test('Rhythm pool presets update drum algorithms, density and swing live', () =>
   }
 });
 
-test('Carbon Based Lifeforms scene presets generate valid harmony and capped atmosphere', () => {
-  for (const sceneId of ['cbl-hydroponic', 'cbl-interloper']) {
+test('Psybient & analog space scene presets generate valid harmony and capped atmosphere', () => {
+  for (const sceneId of ['subterranean-pulse', 'biosphere-bloom', 'orbital-echoes']) {
     const sceneDef = SCENES.find(s => s.id === sceneId);
     assert.ok(sceneDef, `${sceneId} is catalogued`);
-    assert.ok(sceneDef.description.includes('Carbon Based Lifeforms') || sceneDef.mood?.includes('CBL'));
+    assert.equal(sceneDef.style, 'ambient');
 
     const session = createSession(sceneId);
     assert.ok(session.atmosphere, `${sceneId} has atmosphere`);
-    assert.ok(session.atmosphere.level <= 0.20, `${sceneId} atmosphere is capped <= 0.20`);
+    assert.ok(session.atmosphere.level <= 0.10, `${sceneId} atmosphere is capped <= 0.10`);
     assert.ok(session.layers.length >= 8);
 
     // Verify generative notes are produced in scale

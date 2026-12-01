@@ -22,125 +22,85 @@ export interface MinimalSceneMeta {
 }
 
 export const MINIMAL_SCENE_META: Record<string, MinimalSceneMeta> = {
-  'dorian-dawn': {
-    name: 'Amber Horizon',
-    mood: 'Ambient · Warm Pad',
-    description: 'Warm open chords with an airy shimmer halo and quiet melodic motifs.',
-  },
-  'tidal-glass': {
-    name: 'Tidal Glass',
-    mood: 'Ambient · Crystalline',
-    description: 'Suspended chords, glassy overtones, and sparse bell drops.',
-  },
-  'night-orbit': {
-    name: 'Night Orbit',
-    mood: 'Ambient · Deep Drone',
-    description: 'Deep sub drones, dark dual pads, and a slow cosmic pulse.',
-  },
-  'moss-pulse': {
-    name: 'Moss Pulse',
-    mood: 'Downtempo · Organic Groove',
-    description: 'Rolling 16th bass and subtle organic percussion under warm pads.',
-  },
-  'ultimae-drift': {
-    name: 'Deep Drift',
-    mood: 'Ambient Pulse · Half-Time',
-    description: 'Wide string ensemble & shimmer dual pads over a steady half-time pulse.',
-  },
-  'still-water': {
-    name: 'Still Water',
-    mood: 'Calm · Drum-Free',
-    description: 'No drums. A held root, slow breathing pads, and wide space.',
-  },
-  'rain-window': {
-    name: 'Rain Window',
-    mood: 'Calm · Felt Keys',
-    description: 'Soft felt keys and celesta overtones. Unhurried and intimate.',
-  },
-  'deep-dub': {
-    name: 'Deep Dub',
-    mood: 'Dub Techno · Tape Echo',
-    description: 'Sub kick, filtered minor chord stabs, and deep stereo tape echoes.',
-  },
-  'night-rumble': {
-    name: 'Sub Rumble',
-    mood: 'Dub Techno · Sparse',
-    description: 'Heavy, hypnotic, and minimal. Dark Phrygian bass under power drones.',
-  },
-  'dusty-keys': {
-    name: 'Dusty Keys',
-    mood: 'Lo-Fi · Warm Electric Piano',
-    description: 'Warm 7th chords, soft celesta halo, and laid-back swung drums.',
-  },
-  'late-train': {
-    name: 'Late Train',
-    mood: 'Lo-Fi · Swung Keys',
-    description: 'Syncopated minor keys over a warm string pad and relaxed groove.',
-  },
-  'blue-hour': {
-    name: 'Blue Hour',
-    mood: 'Lo-Fi · Breathing Pad',
-    description: 'Warm keys and subtle wave pads breathing around a soft kick.',
-  },
-  'streamlight': {
-    name: 'Streamlight',
-    mood: 'Lo-Fi · Soft Bells',
-    description: 'Warm celesta waves, wooden perc groove, and mellow upright bass.',
-  },
-  'cbl-hydroponic': {
-    name: 'Subterranean Drift',
+  'subterranean-pulse': {
+    name: 'Subterranean Pulse',
     mood: 'Psybient · 7/8 Pulse',
-    description: 'Rolling sub bass, polymetric shakers, and lush dual pads.',
+    description: 'Rolling analog sub bass, 7/8 shakers, and wide dual pads.',
   },
-  'cbl-interloper': {
-    name: 'High Altitude',
-    mood: 'Psybient · Downtempo',
-    description: 'Resonant sub bass, analog string pads, and wide rhythmic echoes.',
-  },
-  'symphonic-dawn': {
-    name: 'Symphonic Strings',
-    mood: 'Orchestral · Wide Hall',
-    description: 'Lush string ensemble with delicate glass lines in a wide hall.',
-  },
-  'cbl-carbon-oasis': {
-    name: 'Luminous Oasis',
-    mood: 'Psybient · Polymetric',
-    description: 'Bright Lydian pads, 8th-note bass pulse, and polymetric percussion.',
-  },
-  'nils-felt-hall': {
-    name: 'Nordic Felt Hall',
-    mood: 'Neo-Classical · Intimate',
-    description: 'Felt piano arpeggios, airy pad bed, and warm upright bass.',
-  },
-  'solar-fields-orbit': {
-    name: 'Luminous Orbit',
+  'amber-sequencer': {
+    name: 'Amber Sequencer',
     mood: 'Space · 16th Arp',
-    description: '16th-note celesta ostinato, glassy clusters, and wide stereo delays.',
+    description: 'Warm Lydian analog horizons, 8th-note sub pulse, and stereo sequence lines.',
   },
-  'berlin-dub-techno': {
-    name: '4AM Dub',
-    mood: 'Dub Techno · Analog Echo',
-    description: 'Sub-heavy kick, quartal chord stabs, and long feedback tape delays.',
+  'biosphere-bloom': {
+    name: 'Biosphere Bloom',
+    mood: 'Psybient · Organic',
+    description: 'Evolving filter waves, pendulum arpeggios, and warm sub motion.',
   },
-  'jon-hopkins-pulse': {
-    name: 'Singularity Pulse',
-    mood: 'Organic Electronic · Pluck',
-    description: 'Driven celesta ostinato, shimmer dual pads, and organic percussion.',
+  'orbital-echoes': {
+    name: 'Orbital Echoes',
+    mood: 'Ambient Pulse · Half-Time',
+    description: 'Lush 70s string ensemble and shimmer pads over a steady half-time pulse.',
   },
-  'eno-apollo-zero': {
-    name: 'Zero Gravity',
-    mood: 'Space · Infinite Hall',
-    description: 'Infinite reverb, weightless Lydian dual pads, and sparse glass drops.',
+  'velvet-rain': {
+    name: 'Velvet Rain',
+    mood: 'Lo-Fi · Rainy Felt',
+    description: 'Soft felt voicings, pure sine sub pocket, and gentle brushed rain drums.',
   },
-  'tokyo-midnight-rain': {
-    name: 'Midnight Rain',
-    mood: 'Lo-Fi · Rainy Keys',
-    description: 'Warm electric 7th chords, celesta overtones, and laid-back drums.',
+  'midnight-lanterns': {
+    name: 'Midnight Lanterns',
+    mood: 'Lo-Fi · Dusty Keys',
+    description: 'Warm electric 7th chords, upright bass, and relaxed boom-bap swing.',
   },
-  'cathedral-adagio': {
-    name: 'Cathedral Adagio',
-    mood: 'Orchestral · Sacred',
-    description: 'Slow bowed strings, tonic pedal drone, and expansive hall space.',
+  'autumn-platform': {
+    name: 'Autumn Platform',
+    mood: 'Lo-Fi · Warm Vinyl',
+    description: 'Spread minor keys, round flatwound sub bass, and soft vinyl warmth.',
+  },
+  'harbor-dusk': {
+    name: 'Harbor Dusk',
+    mood: 'Calm · Drum-Free Rain',
+    description: 'No drums. Felted celesta, soft rain bed, and quiet call-and-response lines.',
+  },
+  'echo-chamber': {
+    name: 'Echo Chamber',
+    mood: 'Dub Techno · Tape Echo',
+    description: 'Four-on-the-floor kick, offbeat chord stabs, rim echoes, and deep sub bass.',
+  },
+  'submerged-transit': {
+    name: 'Submerged Transit',
+    mood: 'Dub Techno · Phrygian',
+    description: 'Heavy sub drops, dark monolith fifths, and broken dub percussion.',
+  },
+  'fog-harbor-4am': {
+    name: 'Fog Harbor 4AM',
+    mood: 'Dub Techno · 4AM Pulse',
+    description: 'Sub-heavy pulse, quartal dub chords, 16th shaker flow, and long tape tails.',
+  },
+  'magnetic-horizon': {
+    name: 'Magnetic Horizon',
+    mood: 'Deep Downtempo · Dub',
+    description: 'Syncopated sub bass, delayed chord stabs, and evolving counter-melodies.',
+  },
+  'obsidian-monolith': {
+    name: 'Obsidian Monolith',
+    mood: 'Drone · Drum-Free',
+    description: 'No drums. Deep Phrygian power drones, eternal pads, and wide hall decay.',
+  },
+  'zero-gravity-veil': {
+    name: 'Zero Gravity Veil',
+    mood: 'Space · Drum-Free',
+    description: 'Weightless Lydian shimmer, deep sub bed, and infinite reverb stillness.',
+  },
+  'glacier-chapel': {
+    name: 'Glacier Chapel',
+    mood: 'Orchestral · Wide Hall',
+    description: 'Lush bowed string choir, warm pedal sub, and soaring melodic arcs.',
+  },
+  'tidal-sanctuary': {
+    name: 'Tidal Sanctuary',
+    mood: 'Calm · Drum-Free',
+    description: 'No drums. Breathing binaural drone, rippled Lydian pads, and soft sub glide.',
   },
 };
 
@@ -235,6 +195,31 @@ export const MINIMAL_RHYTHM_PRESETS: Record<string, { name: string; genre: strin
     genre: 'Organic Electronic',
     description: 'Dynamic note clusters swelling in response to movement.',
   },
+  'chillhop-pocket': {
+    name: 'Chillhop Pocket',
+    genre: 'Lo-Fi Beats',
+    description: 'Laid-back boom-bap pocket with warm snare backbeat and brushed hats.',
+  },
+  'soft-dust-groove': {
+    name: 'Soft Dust Groove',
+    genre: 'Downtempo Lo-Fi',
+    description: 'Velvety swung pulse with muted rim clicks and sparse vinyl ticks.',
+  },
+  'broken-dub-stepper': {
+    name: 'Broken Dub Stepper',
+    genre: 'Deep Broken Dub',
+    description: 'Syncopated sub-driven stepper groove with tape-friendly offbeat perc.',
+  },
+  'cinematic-heartbeat': {
+    name: 'Cinematic Heartbeat',
+    genre: 'Ambient Pulse',
+    description: 'Gentle pulse kick, soft brushes, and spacious glass accents.',
+  },
+  'shaker-weave-16': {
+    name: 'Shaker Weave 16',
+    genre: 'Hypnotic Minimal',
+    description: 'Rolling 16th-note shaker weave locked around a steady sub pulse.',
+  },
 };
 
 export const MINIMAL_SEQUENCE_TEMPLATES: Record<string, { name: string; description: string }> = {
@@ -327,6 +312,8 @@ export const MINIMAL_INSTRUMENT_PRESETS: Record<string, { name: string; descript
   'bass-reese-dark': { name: 'Reese Dark Drift', description: 'Detuned dark sawtooth bass with wide stereo motion.' },
   'bass-funk-pluck': { name: 'Pluck Thumb', description: 'Percussive finger pluck with crisp filter snap.' },
   'bass-ambient-pedal': { name: 'Ambient Pedal Sub', description: 'Smooth sustained pedal tone without click transient.' },
+  'bass-velvet-sine-sub': { name: 'Velvet Sine Sub', description: 'Ultra-clean pure sine sub bass with warm low-end weight and zero harsh mids.' },
+  'bass-warm-analog-sub': { name: 'Warm Analog Sub', description: 'Round triangle-sine sub bass sculpted through a gentle 245Hz lowpass filter.' },
   // Kick
   'kick-sp404-pillow': { name: 'Warm Pillow Kick', description: 'Soft 48Hz sub thump with warm tape saturation.' },
   'kick-berlin-909': { name: '909 Club Punch', description: 'Punchy 46Hz kick with tight transient click.' },
@@ -459,25 +446,37 @@ const CUSTOM_MACRO_EN_MAP: Record<string, string> = {
 
 const ARTIST_STRIP_PATTERNS: Array<[RegExp, string]> = [
   [/S1gns Of L1fe\s*[&·-]*\s*/gi, 'Ethereal '],
+  [/\bS1gns\b\s*[&·-]*\s*/gi, 'Ethereal '],
   [/Carbon Based Lifeforms\s*[&·-]*\s*/gi, 'Deep '],
-  [/CBL\s*[&·-]*\s*/gi, 'Deep '],
-  [/Aes Dana\s*[&·-]*\s*/gi, 'Deep '],
-  [/Asura\s*[&·-]*\s*/gi, 'Monolith '],
-  [/Kupla\s*[&·-]*\s*/gi, 'Warm '],
-  [/No Spirit\s*[&·-]*\s*/gi, 'Mellow '],
+  [/\bCBL\b\s*[&·-]*\s*/gi, 'Deep '],
+  [/\bAscendant\b\s*[&·-]*\s*/gi, 'Space '],
+  [/\bAes Dana\b\s*[&·-]*\s*/gi, 'Deep '],
+  [/\bAsura\b\s*[&·-]*\s*/gi, 'Monolith '],
+  [/\bKupla\b\s*[&·-]*\s*/gi, 'Warm '],
+  [/\bNo Spirit\b\s*[&·-]*\s*/gi, 'Mellow '],
   [/Cell[- ]Grade\s*[&·-]*\s*/gi, 'Studio '],
-  [/Cell\s*[·-]+\s*/gi, ''],
-  [/Ultimae\s*[&·-]*\s*/gi, 'Wide Space '],
-  [/Nils Frahm\s*[&·-]*\s*/gi, 'Nordic '],
-  [/Jon Hopkins\s*[&·-]*\s*/gi, 'Organic '],
-  [/Solar Fields\s*[&·-]*\s*/gi, 'Luminous '],
-  [/Brian Eno\s*[&·-]*\s*/gi, 'Space '],
-  [/J Dilla\s*[&·-]*\s*/gi, 'Swung '],
-  [/ChilledCow\s*[&·-]*\s*/gi, 'Chill '],
-  [/Steve Reich\s*[&·-]*\s*/gi, 'Minimal '],
-  [/Autechre\s*[&·-]*\s*/gi, 'Generative '],
-  [/Max Cooper\s*[&·-]*\s*/gi, 'Fractal '],
-  [/Spotify\s*/gi, ''],
+  [/\bCell\b\s*[·-]+\s*/gi, ''],
+  [/\bUltimae\b\s*[&·-]*\s*/gi, 'Wide Space '],
+  [/\bNils Frahm\b\s*[&·-]*\s*/gi, 'Nordic '],
+  [/\bOlafur Arnalds\b\s*[&·-]*\s*/gi, 'Nordic '],
+  [/\bNils\b\s*[&·-]*\s*/gi, 'Nordic '],
+  [/\bFrahm\b\s*[&·-]*\s*/gi, 'Felt '],
+  [/\bJon Hopkins\b\s*[&·-]*\s*/gi, 'Organic '],
+  [/\bHopkins\b\s*[&·-]*\s*/gi, 'Organic '],
+  [/\bSolar Fields\b\s*[&·-]*\s*/gi, 'Luminous '],
+  [/\bBrian Eno\b\s*[&·-]*\s*/gi, 'Space '],
+  [/\bEno\b\s*[&·-]*\s*/gi, 'Space '],
+  [/\bJ Dilla\b\s*[&·-]*\s*/gi, 'Swung '],
+  [/\bDilla\b\s*[&·-]*\s*/gi, 'Swung '],
+  [/\bChilledCow\b\s*[&·-]*\s*/gi, 'Chill '],
+  [/\bSteve Reich\b\s*[&·-]*\s*/gi, 'Minimal '],
+  [/\bAutechre\b\s*[&·-]*\s*/gi, 'Generative '],
+  [/\bMax Cooper\b\s*[&·-]*\s*/gi, 'Fractal '],
+  [/\bVangelis\b\s*[&·-]*\s*/gi, 'Analog '],
+  [/\bKoan\b\s*[&·-]*\s*/gi, 'Ambient '],
+  [/\bJaco\b\s*[&·-]*\s*/gi, 'Fretless '],
+  [/\bMotown\b\s*[&·-]*\s*/gi, 'Vintage '],
+  [/\bSpotify\b\s*/gi, ''],
 ];
 
 export function stripArtistRefs(text: string): string {
@@ -578,9 +577,7 @@ export function getCustomMacroDisplayName(name: string, edition: UiEdition): str
   return CUSTOM_MACRO_EN_MAP[name] ?? stripArtistRefs(name);
 }
 
-const PRESET_CATEGORY_EN_MAP: Record<string, string> = {
-  'Cell-Grade Ultimae': 'Wide Space Studio',
-};
+const PRESET_CATEGORY_EN_MAP: Record<string, string> = {};
 
 export function getPresetCategoryDisplay(category: string, edition: UiEdition): string {
   if (edition === 'classic') return category;
@@ -670,14 +667,23 @@ export function getDrumModelDisplayName(model: DrumModel | DrumVoice | undefined
 
 const CLASSIC_TO_MINIMAL_SCENE_NAME: Record<string, string> = {
   'Dorian Dawn': 'Amber Horizon',
-  'Ultimae Drift': 'Deep Drift',
-  'Hydroponic Drift': 'Subterranean Drift',
-  'Interloper Sky': 'High Altitude',
-  'Carbon Oasis': 'Luminous Oasis',
-  'Solar Fields Orbit': 'Luminous Orbit',
   'Berlin 4AM Dub': '4AM Dub',
-  'Apollo Zero Gravity': 'Zero Gravity',
-  'Tokyo Midnight Rain': 'Midnight Rain',
+  'Subterranean Pulse': 'Subterranean Pulse',
+  'Amber Sequencer': 'Amber Sequencer',
+  'Biosphere Bloom': 'Biosphere Bloom',
+  'Orbital Echoes': 'Orbital Echoes',
+  'Velvet Rain': 'Velvet Rain',
+  'Midnight Lanterns': 'Midnight Lanterns',
+  'Autumn Platform': 'Autumn Platform',
+  'Harbor Dusk': 'Harbor Dusk',
+  'Echo Chamber': 'Echo Chamber',
+  'Submerged Transit': 'Submerged Transit',
+  'Fog Harbor 4AM': 'Fog Harbor 4AM',
+  'Magnetic Horizon': 'Magnetic Horizon',
+  'Obsidian Monolith': 'Obsidian Monolith',
+  'Zero Gravity Veil': 'Zero Gravity Veil',
+  'Glacier Chapel': 'Glacier Chapel',
+  'Tidal Sanctuary': 'Tidal Sanctuary',
 };
 
 export function getClipTitleDisplay(title: string, edition: UiEdition): string {
@@ -698,23 +704,28 @@ export function getClipTitleDisplay(title: string, edition: UiEdition): string {
 }
 
 const CLASSIC_RHYTHM_NAME_TO_ID: Array<[string, string]> = [
-  ['CBL Psybient Pulse', 'cbl-psybient'],
-  ['Aes Dana Slow Techno', 'aes-dana-dub'],
+  ['7/8 Psybient Pulse', 'cbl-psybient'],
+  ['Hypnotic 4/4 Deep Dub', 'aes-dana-dub'],
   ['Euclidean Interlock', 'euclidean-interlock'],
   ['Lo-Fi Lazy Swing', 'lofi-backbeat'],
   ['Markov Stochastic Flow', 'markov-organic'],
   ['Ambient Floating Bells', 'ambient-micro'],
   ['Density Burst Swarm', 'density-burst'],
+  ['Chillhop Boom-Bap Pocket', 'chillhop-pocket'],
+  ['Soft Dust Groove', 'soft-dust-groove'],
+  ['Broken Dub Stepper', 'broken-dub-stepper'],
+  ['Cinematic Heartbeat', 'cinematic-heartbeat'],
+  ['Shaker Weave 16', 'shaker-weave-16'],
 ];
 
 const CLASSIC_SOUNDSCAPE_NAME_TO_ID: Array<[string, string]> = [
   ['Großes Streichorchester', 'symphonic-strings'],
-  ['Psybient Hydroponic Horizon', 'cbl-wash'],
-  ['Ethereal Nebula', 's1gns-nebula'],
-  ['Monolith Power Monolith', 'asura-monolith'],
+  ['Hydroponic Horizon', 'cbl-wash'],
+  ['Deep Space Nebula', 's1gns-nebula'],
+  ['Obsidian Power Monolith', 'asura-monolith'],
   ['Kristalliner Glas-Raum', 'crystal-glass'],
-  ['Vintage Solina Strings', 'solina-vintage'],
-  ['Cozy Mellow Cozy Keys', 'rainy-rhodes'],
+  ['Vintage 70s String Ensemble', 'solina-vintage'],
+  ['Rainy Warm Keys', 'rainy-rhodes'],
   ['Deep Dub Chamber', 'aes-dana-dub'],
   ['Sakraler Chor & Kathedrale', 'sacral-choir'],
 ];
@@ -725,14 +736,19 @@ const EXACT_CHANGE_EN: Record<string, string> = {
   'Neue Motivvariation · sanfte Klangbewegung': 'New motif variation · subtle motion',
   'Neue Phrase · Harmonie und Groove': 'New phrase · harmony and groove',
   'Freeze · Vorschauphrase (noch kein gespieltes Material)': 'Freeze · Preview phrase',
+  'Evolve zum nächsten Takt vorgemerkt': 'Evolve armed for next bar',
+  'Eingefangenes MIDI-Motiv gelöscht': 'Captured MIDI motif cleared',
   'Arrangement: ⚡ Buildup gestartet (Drop in 4 Takten)': 'Arrangement: Buildup started (drop in 4 bars)',
   'Arrangement: 💥 Breakdown · Drums ausgeblendet, Pad schwebt': 'Arrangement: Breakdown · Drums out, pad open',
+  'Arrangement: 💥 Breakdown · Kick & Snare raus, Pads & Textur schweben': 'Arrangement: Breakdown · Kick & snare out, pads open',
   'Arrangement: 🌟 Chorus / Peak · Volle Klangdichte': 'Arrangement: Peak · Full density',
   'Arrangement: 🤫 Stille · Intimer Ambient-Teil': 'Arrangement: Stillness · Quiet ambient section',
   'Arrangement: 🌊 Voller Beat (Drop In)': 'Arrangement: Full groove (Drop In)',
   'Spontanes Arrangement: Deaktiviert': 'Auto-Arrangement: Off',
   'Arrangement-Sequencer: Aktiviert': 'Sequencer: Enabled',
   'Arrangement-Sequencer: Deaktiviert': 'Sequencer: Off',
+  'Makro-Automation: Aktiviert': 'Macro Automation: Enabled',
+  'Makro-Automation: Aus (Werte bleiben fest)': 'Macro Automation: Off',
   'Eigene Makros: Aktiviert': 'Custom Macros: Enabled',
   'Eigene Makros: Bypassed': 'Custom Macros: Bypassed',
   'Organischer Attraktor: Aktiviert': 'Organic Attractor: Enabled',
@@ -798,6 +814,9 @@ export function getChangeDisplay(label: string, edition: UiEdition): string {
   if (label.startsWith('Akkord gewechselt: ')) return `Chord Changed: ${label.slice('Akkord gewechselt: '.length)}`;
   if (label.startsWith('Akkordmuster: ')) return `Chord Pattern: ${label.slice('Akkordmuster: '.length)}`;
   if (label.startsWith('Harmoniewechsel: ')) return `Chord Pace: ${label.slice('Harmoniewechsel: '.length)}`;
+  if (label.startsWith('Akkord-Voicing: ')) return `Voicing: ${label.slice('Akkord-Voicing: '.length)}`;
+  if (label.startsWith('MIDI-Feel: ')) return `MIDI Feel: ${label.slice('MIDI-Feel: '.length)}`;
+  if (label.startsWith('Akkord-Loop: ')) return `Chord Loop: ${label.slice('Akkord-Loop: '.length)}`;
   if (label.startsWith('Akkord-Begleittextur: ')) return `Chord Texture: ${label.slice('Akkord-Begleittextur: '.length)}`;
   if (label === 'Chord Layer B: Aus') return 'Chord Track B: Off';
   if (label.startsWith('Variation · Motive und Groove')) {
@@ -805,6 +824,12 @@ export function getChangeDisplay(label: string, edition: UiEdition): string {
   }
   if ((m = label.match(/^(.+?) · Register enthält keinen Skalenton; Layer bleibt stumm$/))) {
     return `${m[1]} · Range has no scale notes; track stays silent`;
+  }
+  if ((m = label.match(/^(.+?) Rhythmus · (.+)$/))) {
+    return `${m[1]} Rhythm · ${stripArtistRefs(m[2])}`;
+  }
+  if ((m = label.match(/^(.+?) Register · (.+)$/))) {
+    return `${m[1]} Octave · ${m[2].replace(/Oktave/g, 'Octave')}`;
   }
   if ((m = label.match(/^(.+?) Zufalls-Sound · (.+)$/))) {
     return `${m[1]} Random Preset · ${stripArtistRefs(m[2])}`;

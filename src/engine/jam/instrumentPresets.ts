@@ -24,7 +24,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
     name: 'Woody Upright',
     role: 'bass',
     category: 'Acoustic & Jazz',
-    description: 'Akkustischer Kontrabass: warmer Korpus, perkussiver Zupf-Attack und feines Bandmaschinen-Wow.',
+    description: 'Akustischer Kontrabass: warmer Korpus, perkussiver Zupf-Attack und feine analoge Bandbewegung.',
     volume: 0.82,
     settings: {
       timbre: 'warm',
@@ -76,6 +76,62 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
     }
   },
   {
+    id: 'bass-velvet-sine-sub',
+    name: 'Velvet Sine Sub',
+    role: 'bass',
+    category: 'Sub & Space',
+    description: 'Ultracleaner Sinus-Subbass ohne harsche Mitten oder Höhen — samtig rundes Tiefen-Fundament.',
+    volume: 0.78,
+    settings: {
+      timbre: 'root',
+      density: 0.75,
+      rhythmAlgorithm: 'composed',
+      audioPatch: {
+        osc1Wave: 'sine',
+        osc2Wave: 'sine',
+        osc3Wave: 'triangle',
+        attack: 0.025,
+        decay: 1.10,
+        sustain: 0.90,
+        release: 0.65,
+        filterCutoff: 195,
+        filterResonance: 0.35,
+        filterEnvAmount: 0.08,
+        subLevel: 0.42,
+        driftAmount: 0.03,
+        detuneSpread: 1.5
+      }
+    }
+  },
+  {
+    id: 'bass-warm-analog-sub',
+    name: 'Warm Analog Sub',
+    role: 'bass',
+    category: 'Sub & Analog',
+    description: 'Warmer Dreieck-Sinus-Subbass mit weichem Lowpass-Roll-Off und tragendem Sub-Gewicht.',
+    volume: 0.78,
+    settings: {
+      timbre: 'warm',
+      density: 0.78,
+      rhythmAlgorithm: 'composed',
+      audioPatch: {
+        osc1Wave: 'triangle',
+        osc2Wave: 'sine',
+        osc3Wave: 'sine',
+        attack: 0.018,
+        decay: 0.85,
+        sustain: 0.86,
+        release: 0.55,
+        filterCutoff: 245,
+        filterResonance: 0.55,
+        filterEnvAmount: 0.14,
+        subLevel: 0.38,
+        driftAmount: 0.05,
+        detuneSpread: 2
+      }
+    }
+  },
+  {
     id: 'bass-acid-303',
     name: 'Acid 303 Reso',
     role: 'bass',
@@ -104,7 +160,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'bass-moog-24db',
-    name: 'Moog 24dB Ladder',
+    name: '24dB Ladder Sub',
     role: 'bass',
     category: 'Analog Classic',
     description: 'Fetter doppelter Sägezahn durch 24dB Kaskadenfilter mit analoger Sättigung.',
@@ -131,10 +187,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'bass-jaco-fretless',
-    name: 'Fretless Jaco',
+    name: 'Fretless Sing',
     role: 'bass',
     category: 'Acoustic & Jazz',
-    description: 'Singender Steg-Pickup "Mwah"-Mitten-Klang mit sanftem Vibrato und weitem Ausklang.',
+    description: 'Singender Bundlos-Steg-Klang mit sanftem Vibrato und weitem Ausklang.',
     volume: 0.76,
     settings: {
       timbre: 'warm',
@@ -159,10 +215,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'bass-motown-flatwound',
-    name: 'Motown Flatwound',
+    name: 'Flatwound Vintage',
     role: 'bass',
     category: 'Vintage Soul',
-    description: '1965 P-Bass mit Schaumstoff-Dämpfung: runder Punch, kurzer trockener Thump.',
+    description: 'Gedämpfter Vintage-Flatwound-Bass: runder Punch, kurzer trockener Thump.',
     volume: 0.80,
     settings: {
       timbre: 'keys',
@@ -211,10 +267,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'bass-reese-dark',
-    name: 'Reese Dark Drift',
+    name: 'Dark Unison Drift',
     role: 'bass',
     category: 'Cinematic & Space',
-    description: 'Schwebende gegeneinander verstimmte Sägezähne: düsterer Reese-Bass mit Stereo-Tiefe.',
+    description: 'Schwebende gegeneinander verstimmte Sägezähne: düsterer Subbass mit Stereo-Tiefe.',
     volume: 0.70,
     settings: {
       timbre: 'wash',
@@ -293,11 +349,11 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   // =========================================================================
   {
     id: 'kick-sp404-pillow',
-    name: 'SP-404 Pillow',
+    name: 'Warm Pillow Kick',
     role: 'drum',
     drumVoice: 'kick',
     category: 'Lo-Fi Chill',
-    description: '48Hz Subbass mit 0.36s samtigem Ausklang und analogem SP-404 Bandsättigungs-Drive.',
+    description: '48Hz Subbass mit 0.36s samtigem Ausklang und warmer Bandsättigung.',
     volume: 0.88,
     settings: {
       drumPatch: { pitch: 48, decay: 0.36, tone: 0.12, drive: 0.22, volume: 0.88 }
@@ -381,7 +437,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   // =========================================================================
   {
     id: 'snare-sp404-thwack',
-    name: 'SP-404 Body Thwack',
+    name: 'Wood Body Thwack',
     role: 'drum',
     drumVoice: 'snare',
     category: 'Lo-Fi Chill',
@@ -633,10 +689,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   // =========================================================================
   {
     id: 'chords-cell-solina',
-    name: 'Cell Solina Ensemble',
+    name: '70s String Ensemble',
     role: 'chords',
-    category: 'Cell-Grade Ultimae',
-    description: '70er Eminent BBD-Ensemble-Chorus (A) + ätherischer Shimmer-Schleier (B) mit breiter Stereo-Bühne.',
+    category: 'Analog & Space',
+    description: '70er BBD-Streicher-Ensemble (A) + ätherischer Shimmer-Schleier (B) mit breiter Stereo-Bühne.',
     volume: 0.58,
     settings: {
       timbre: 'solina',
@@ -670,7 +726,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'chords-s1gns-ethereal',
-    name: 'S1gns Of L1fe Veil',
+    name: 'Ethereal Shimmer Veil',
     role: 'chords',
     category: 'Ambient & Ethereal',
     description: 'Sehr fein & ätherisch: Kristalline Shimmer-Obertöne (A) verwoben mit atmendem Air-Chor (B).',
@@ -707,10 +763,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'chords-asura-monolith',
-    name: 'Asura Power Monolith',
+    name: 'Power Monolith',
     role: 'chords',
     category: 'Drone & Mighty',
-    description: 'Dronig & mächtig: Analoges Quint-Fundament (Root) gepaart mit majestätischem Solina-Ensemble.',
+    description: 'Dronig & mächtig: Analoges Quint-Fundament (Root) gepaart mit breitem String-Ensemble.',
     volume: 0.62,
     settings: {
       timbre: 'root',
@@ -744,10 +800,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'chords-cbl-hydroponic',
-    name: 'CBL Hydroponic Pad',
+    name: 'Hydroponic Dual Pad',
     role: 'chords',
-    category: 'Cell-Grade Ultimae',
-    description: 'Carbon Based Lifeforms Dual-Fläche: Warmes Analog-Wash (A) + Solina String-Machine (B).',
+    category: 'Analog & Space',
+    description: 'Psybient Dual-Fläche: Warmes Analog-Wash (A) + 70s String-Ensemble (B).',
     volume: 0.58,
     settings: {
       timbre: 'wash',
@@ -781,10 +837,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'chords-kupla-cozy',
-    name: 'Kupla & No Spirit Keys',
+    name: 'Cozy Felt 7th Keys',
     role: 'chords',
     category: 'Lo-Fi Chill',
-    description: 'Intime Chillhop-Septakkorde auf warmem Filz-Rhodes (A) über einem sanften Celeste/Air-Pad (B).',
+    description: 'Intime Chillhop-Septakkorde auf warmem Filz-E-Piano (A) über einem sanften Celeste/Air-Pad (B).',
     volume: 0.64,
     settings: {
       timbre: 'keys',
@@ -818,10 +874,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'chords-dusty-rhodes',
-    name: 'Dusty Rhodes EP',
+    name: 'Dusty Electric Piano',
     role: 'chords',
     category: 'Lo-Fi Chill',
-    description: 'Warme Tines mit dezentem Tremolo-Flutter (A) und weichem Analog-Pad-Bett (B).',
+    description: 'Warme E-Piano-Tines mit dezentem Tremolo-Flutter (A) und weichem Analog-Pad-Bett (B).',
     volume: 0.64,
     settings: {
       timbre: 'keys',
@@ -929,7 +985,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'chords-dub-stabs',
-    name: 'Aes Dana Dub Stabs',
+    name: 'Deep Dub Stabs',
     role: 'chords',
     category: 'Deep Techno',
     description: 'Gefilterte Moll-Akkord-Stabs (A) mit schwebender Air-Hintergrundfläche (B) im Bandecho.',
@@ -968,7 +1024,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
     id: 'chords-shimmer-cathedral',
     name: 'Shimmer Cathedral',
     role: 'chords',
-    category: 'Cell-Grade Ultimae',
+    category: 'Ambient & Space',
     description: 'Kristalline Oktav-Begleitstimmen (+12st) mit Glas-Arpeggien und schimmerndem Mikro-Delay.',
     volume: 0.56,
     settings: {
@@ -1006,7 +1062,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
     name: 'Nordic Felt Hall',
     role: 'chords',
     category: 'Neo-Classical',
-    description: 'Nils Frahm Ästhetik: intimer Klavier-Anschlag (A) mit warmem Streicher-Atem (B).',
+    description: 'Intimer Filz-Klavier-Anschlag (A) gepaart mit warmem Streicher-Atem (B) im weiten Raum.',
     volume: 0.58,
     settings: {
       timbre: 'keys',
@@ -1083,7 +1139,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
     id: 'melody-celesta-bells',
     name: 'Celesta Bells',
     role: 'melody',
-    category: 'Cell-Grade Ultimae',
+    category: 'Ambient & Space',
     description: 'Luminöse Kristallglocken mit weitem Stereofeld und samtigem Obertonglanz.',
     volume: 0.42,
     settings: {
@@ -1141,7 +1197,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'melody-tape-flute',
-    name: 'Mellotron Flute',
+    name: 'Analog Tape Flute',
     role: 'melody',
     category: 'Vintage Soul',
     description: 'Analoge Bandflöte mit feinem Tonhöhen-Drift und nostalgischer Melancholie.',
@@ -1201,10 +1257,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'melody-apollo-chime',
-    name: 'Apollo Space Chime',
+    name: 'Deep Space Chime',
     role: 'melody',
     category: 'Cinematic & Space',
-    description: 'Brian Eno & S1gns Of L1fe Space Ambient: schwebende Glockensplitter im unendlichen Nachhall.',
+    description: 'Ätherischer Space Ambient: schwebende Glockensplitter im unendlichen Nachhall.',
     volume: 0.34,
     settings: {
       timbre: 'shimmer',
@@ -1326,7 +1382,7 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'drone-asura-fifth',
-    name: 'Asura Power Fifth',
+    name: 'Cathedral Fifth Drone',
     role: 'drone',
     category: 'Drone & Mighty',
     description: 'Dronig & mächtig: Analoger Sub-Kathedralen-Monolith mit reiner Quinte (+702 ct) und tiefer Wärme.',
@@ -1357,10 +1413,10 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
   },
   {
     id: 'drone-s1gns-aether',
-    name: 'S1gns Ethereal Veil',
+    name: 'Ethereal Overtone Veil',
     role: 'drone',
     category: 'Ambient & Ethereal',
-    description: 'Sehr fein & ätherisch: Schwereloser Oberton-Schleier nach S1gns Of L1fe & Ultimae.',
+    description: 'Sehr fein & ätherisch: Schwereloser Oberton-Schleier für unendliche Space-Ambient-Räume.',
     volume: 0.48,
     settings: {
       timbre: 'shimmer',
@@ -1452,8 +1508,8 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
     id: 'drone-analog-swarm',
     name: 'Analog Swarm Pad',
     role: 'drone',
-    category: 'Cell-Grade Ultimae',
-    description: 'Dreifach verstimmte Solina-Sägezahn-Schwebung mit sanfter Phasen-Verschiebung.',
+    category: 'Analog & Space',
+    description: 'Dreifach verstimmte Analog-Sägezahn-Schwebung mit sanfter Phasen-Verschiebung.',
     volume: 0.48,
     settings: {
       timbre: 'solina',

@@ -17,12 +17,15 @@ export type MacroName = 'movement' | 'density' | 'warmth' | 'space';
 export const CHORD_PATTERNS = [
   'pad', 'pulse', 'broken', 'syncopated', 'euclidean', 'wave', 'cluster',
   'eternalDrone', 'risingArp', 'fallingArp', 'pendulumArp', 'offbeatEcho', 'tripletFlow', 'cathedralChoir',
+  'feltVoicing', 'lofiSpread', 'dubStabDelay', 'analogHorizon', 'sequencerRipple', 'fifthDronePad',
 ] as const;
 export type ChordPattern = typeof CHORD_PATTERNS[number];
 export type ChordPace = '1-bar' | '2-bars' | '4-bars' | '8-bars' | 'dynamic';
 export const CHORD_PACES: readonly ChordPace[] = ['1-bar', '2-bars', '4-bars', '8-bars', 'dynamic'] as const;
 export type ChordLoopMode = 'A' | 'AB' | 'ABC' | 'ABCD';
 export const CHORD_LOOP_MODES: readonly ChordLoopMode[] = ['A', 'AB', 'ABC', 'ABCD'] as const;
+export const MIDI_FEEL_MODES = ['human', 'tight', 'laidBack', 'legato'] as const;
+export type MidiFeelMode = typeof MIDI_FEEL_MODES[number];
 export type ChordTexture = 'off' | 'shimmer' | 'octave' | 'sub5th';
 export const CHORD_TEXTURES: readonly ChordTexture[] = ['off', 'shimmer', 'octave', 'sub5th'] as const;
 
@@ -43,27 +46,31 @@ export const DRUM_MODELS = [
 ] as const;
 export type DrumModel = typeof DRUM_MODELS[number];
 
-export const VOICING_FAMILIES = ['triad', 'sus', 'open9', 'quartal', 'power', 'jazz'] as const;
+export const VOICING_FAMILIES = ['triad', 'sus', 'open9', 'lofiOpen', 'quartal', 'power', 'jazz'] as const;
 export type VoicingFamily = typeof VOICING_FAMILIES[number];
 export const DRONE_STYLES = [
   'rootFifth', 'rootOctave', 'pedalTonic', 'shiftingFifth', 'cluster',
   'infiniteRibbon', 'angelicTriad', 'subCatharsis', 'quartalStack', 'binauralBreath',
+  'evolvingFifths', 'warmSubBed', 'crystallineHalo', 'darkMonolith',
 ] as const;
 export type DroneStyle = typeof DRONE_STYLES[number];
 export const MELODY_STYLES = [
   'motif', 'ostinato', 'bellDrops', 'neoclassical', 'lofiHook',
   'endlessStream', 'arpCascade', 'callResponse', 'pentatonicFlow', 'berlinLead', 'cinematicArc',
+  'feltPhrase', 'warmPluckHook', 'analogSeq16', 'filterWaveSeq', 'dubDelayArp', 'glassHarmonics', 'counterMelody', 'poly7Stream',
   'off',
 ] as const;
 export type MelodyStyle = typeof MELODY_STYLES[number];
 export const BASS_STYLES = [
   'pedal', 'breathingSub', 'dubOffbeat', 'jazzWalk', 'syncopatedGroove', 'minimalArp', 'pulse8', 'psyRoll',
   'infiniteDrone', 'fifthPendulum', 'octaveGlide', 'berlinSequence', 'tresilloSub', 'acidLine', 'ukGarageSub', 'poly5Bass',
+  'lofiPocket', 'psybientRolling', 'analogSeq8', 'dubSubDrop', 'warmGlide', 'brokenSub',
 ] as const;
 export type BassStyle = typeof BASS_STYLES[number];
 export const RHYTHM_ALGORITHMS = [
   'composed', 'euclidean', 'probabilistic', 'polymetric', 'markov', 'densityBurst',
   'fourOnFloor', 'twoStep', 'halftime', 'tribalPoly', 'minimalClick', 'rolling16',
+  'chillhopBoomBap', 'softDustBeat', 'deepDubPulse', 'brokenDub', 'psybientGroove', 'cinematicHeart', 'shakerFlow16', 'organicFoley',
 ] as const;
 export type RhythmAlgorithm = typeof RHYTHM_ALGORITHMS[number];
 
@@ -205,6 +212,7 @@ export interface JamSession {
   effectChain?: EffectChainSettings;
   workspaceModules?: string[];
   midiClockEnabled?: boolean;
+  midiFeel?: MidiFeelMode;
   midiInputMode?: MidiInputMode;
   midiInputPortId?: string | null;
   midiInputTargetLayerId?: string;

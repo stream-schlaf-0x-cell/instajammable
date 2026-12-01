@@ -57,8 +57,9 @@ test('mutations keep locked/frozen settings and global harmonic anchors', () => 
 });
 
 test('new scene changes active composer and defaults; old-format import migrates', () => {
-  const engine = new JamEngine(); engine.loadScene('dusty-keys'); const state = engine.getState(); assert.equal(state.style, 'lofi'); assert.equal(state.bpm, 82);
-  assert.equal(engine.previewScene('dusty-keys').notes.filter(n => n.layerId === 'snare').length >= 16, true);
+  const engine = new JamEngine(); engine.loadScene('midnight-lanterns'); const state = engine.getState(); assert.equal(state.sceneId, 'midnight-lanterns'); assert.equal(state.style, 'lofi'); assert.equal(state.bpm, 76);
+  assert.equal(engine.previewScene('midnight-lanterns').notes.filter(n => n.layerId === 'snare').length >= 16, true);
+  engine.loadScene('dusty-keys'); assert.equal(engine.getState().sceneId, 'midnight-lanterns'); assert.equal(engine.getState().bpm, 76);
   const old = migrateSession({ name: 'Legacy', bpm: 99, seed: 0, ambientParams: { rootNote: 48, scale: 'aeolian' }, layers: [{ type: 'drum', drumVoice: 'kick', volume: 0.2, midiChannel: 12 }] });
   assert.equal(old.seed, 0); assert.equal(old.bpm, 99); assert.equal(old.root, 48); assert.equal(old.layers[4].channel, 12);
 });

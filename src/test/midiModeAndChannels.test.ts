@@ -171,6 +171,7 @@ test('new bass styles generate in-range notes and randomizeLayerRhythm / shiftLa
 
 test('pure MIDI mode scales velocity with layer.volume and tonal sustain gate with macros.space', () => {
   const h = createHarness('dorian-dawn');
+  h.engine.setLayerSettings('chords', { chordPattern: 'pulse' });
   const scheduled: Array<{ channel: number; velocity: number; durationMs: number; layerId: string }> = [];
   h.engine.midi.scheduleNote = ((channel: number, _note: number, velocity: number, _on: number, durationMs: number, layerId = 'unknown') => {
     scheduled.push({ channel, velocity, durationMs, layerId });
@@ -187,6 +188,7 @@ test('pure MIDI mode scales velocity with layer.volume and tonal sustain gate wi
 
   scheduled.length = 0;
   const hShort = createHarness('dorian-dawn');
+  hShort.engine.setLayerSettings('chords', { chordPattern: 'pulse' });
   hShort.engine.midi.scheduleNote = ((channel: number, _note: number, velocity: number, _on: number, durationMs: number, layerId = 'unknown') => {
     scheduled.push({ channel, velocity, durationMs, layerId });
     return `id-${scheduled.length}`;
@@ -198,6 +200,39 @@ test('pure MIDI mode scales velocity with layer.volume and tonal sustain gate wi
   assert.ok(quietShort.length > 0);
   assert.ok(Math.max(...quietShort.map(n => n.durationMs)) < maxDurWide);
   assert.ok(Math.max(...quietShort.map(n => n.velocity)) < maxVelLoud);
+});
+
+test('setMidiFeel adjusts MIDI gate articulation (legato vs tight vs human) and persists with voicingFamily', () => {
+  const measureChordDurations = (feel: 'human' | 'tight' | 'laidBack' | 'legato') => {
+    const h = createHarness('orbital-echoes');
+    h.engine.setLayerSettings('chords', { chordPattern: 'pulse' });
+    h.engine.updateSession({ macros: { ...h.engine.getState().macros, space: 0.5 } });
+    h.engine.setMidiFeel(feel);
+    const durations: number[] = [];
+    h.engine.midi.scheduleNote = ((_ch: number, _note: number, _vel: number, _on: number, durationMs: number, layerId = 'unknown') => {
+      if (layerId === 'chords') durations.push(durationMs);
+      return `id-${durations.length}`;
+    }) as unknown as WebMidiManager['scheduleNote'];
+    h.tick(0, 0.05);
+    return durations;
+  };
+
+  const tightDurs = measureChordDurations('tight');
+  const humanDurs = measureChordDurations('human');
+  const laidBackDurs = measureChordDurations('laidBack');
+  const legatoDurs = measureChordDurations('legato');
+
+  assert.ok(tightDurs.length > 0 && humanDurs.length > 0 && laidBackDurs.length > 0 && legatoDurs.length > 0);
+  assert.ok(Math.max(...tightDurs) < Math.max(...humanDurs), 'tight gate must be shorter than human');
+  assert.ok(Math.max(...humanDurs) < Math.max(...laidBackDurs), 'laidBack sustain must exceed human');
+  assert.ok(Math.max(...laidBackDurs) < Math.max(...legatoDurs), 'legato overlap must exceed laidBack');
+
+  const engine = new JamEngine(createSession('velvet-rain', 19));
+  engine.setVoicingFamily('lofiOpen');
+  engine.setMidiFeel('legato');
+  const saved = validateSession(engine.saveSession());
+  assert.equal(saved.voicingFamily, 'lofiOpen');
+  assert.equal(saved.midiFeel, 'legato');
 });
 
 test('WebMidiManager clock sync emits 24 PPQN ticks (6 per 16th step) plus Start (0xFA) and Stop (0xFC)', () => {
@@ -551,7 +586,7 @@ test('Harmony Pace (1/2/4/8-bars & dynamic) and Chord Loop Mode (A/AB/ABC/ABCD) 
   assert.ok(abDegrees.size <= 2, 'Loop AB should cycle at most 2 chord degrees');
 });
 
-test('continuous melody plays in every bar, seamless legato bass holds full duration, and all 16/14/12/10/12 styles work', async () => {
+test('continuous melody plays in every bar, seamless legato bass holds full duration, and all 22/20/19/14/20 styles work', async () => {
   const { BASS_STYLES, CHORD_PATTERNS, MELODY_STYLES, DRONE_STYLES, RHYTHM_ALGORITHMS } = await import('../types/jam');
   const port = createMockPort('IAC Driver Bus 1');
   const h = createHarness('dorian-dawn');
@@ -591,7 +626,12 @@ test('continuous melody plays in every bar, seamless legato bass holds full dura
   const expectedFourBeatsMs = (4 * 60000) / engine.getState().bpm;
   assert.ok(typeof bassRec?.durationMs === 'number' && bassRec.durationMs >= expectedFourBeatsMs - 1, `Expected un-gated seamless MIDI bass duration (got ${bassRec?.durationMs}ms)`);
 
-  // 3. Verify all 16 bass, 14 chord, 11 active melody, 10 drone, 12 drum styles produce valid notes across a 4-bar phrase
+  // 3. Verify all 22 bass, 20 chord, 19 active melody, 14 drone, 20 drum styles produce valid notes across a 4-bar phrase
+  assert.equal(BASS_STYLES.length, 22);
+  assert.equal(CHORD_PATTERNS.length, 20);
+  assert.equal(MELODY_STYLES.filter(m => m !== 'off').length, 19);
+  assert.equal(DRONE_STYLES.length, 14);
+  assert.equal(RHYTHM_ALGORITHMS.length, 20);
   const hasNotesFor = (fn: () => void, layerId: string, label: string) => {
     fn();
     let count = 0;

@@ -1,5 +1,5 @@
 import type { AmbientSynthParams, DrumVoiceParams, EffectsParams, StepContext, MusicalScale } from '../../types';
-import { TIMBRES, CHORD_PATTERNS, CHORD_PACES, CHORD_TEXTURES, DRUM_MODELS, DRONE_STYLES, MELODY_STYLES, BASS_STYLES, RHYTHM_ALGORITHMS, VOICING_FAMILIES, type ChaosMode, type DrumModel, type DroneStyle, type MelodyStyle, type BassStyle, type RhythmAlgorithm, type VoicingFamily, type ChordPattern, type ChordPace, type ChordLoopMode, type ChordTexture, type MidiInputMode, type CustomMotifNote, type JamEvent, type JamLayer, type JamPosition, type JamSession, type LayerSettings, type MacroName, type MidiClip, type ClipTempo, type ClipRawEvent, type ArrangementSection, type DrumVoice, type SequenceBlock, type SequencerPosition, type Timbre, type CustomMacro, type CustomMacroTarget, type EffectChainMode, type EffectChainSettings, type EffectModuleId, type EffectModuleConfig, type AtmosphereKind, type JamStyle } from '../../types/jam';
+import { TIMBRES, CHORD_PATTERNS, CHORD_PACES, CHORD_TEXTURES, DRUM_MODELS, DRONE_STYLES, MELODY_STYLES, BASS_STYLES, RHYTHM_ALGORITHMS, VOICING_FAMILIES, MIDI_FEEL_MODES, type ChaosMode, type DrumModel, type DroneStyle, type MelodyStyle, type BassStyle, type RhythmAlgorithm, type VoicingFamily, type MidiFeelMode, type ChordPattern, type ChordPace, type ChordLoopMode, type ChordTexture, type MidiInputMode, type CustomMotifNote, type JamEvent, type JamLayer, type JamPosition, type JamSession, type LayerSettings, type MacroName, type MidiClip, type ClipTempo, type ClipRawEvent, type ArrangementSection, type DrumVoice, type SequenceBlock, type SequencerPosition, type Timbre, type CustomMacro, type CustomMacroTarget, type EffectChainMode, type EffectChainSettings, type EffectModuleId, type EffectModuleConfig, type AtmosphereKind, type JamStyle } from '../../types/jam';
 import { MasterAudio } from '../audio/audioContext';
 import { AmbientSynth } from '../audio/ambientSynth';
 import { DrumSynth } from '../audio/drumSynth';
@@ -117,8 +117,8 @@ export function ambientPatch(layer: JamLayer, session: JamSession, beat = 0, cut
     osc1Wave: timbre === 'strings' || timbre === 'solina' ? 'sawtooth' : timbre === 'bell' ? 'sine' : timbre === 'keys' || timbre === 'celeste' ? 'triangle' : 'sine',
     osc2Wave: timbre === 'strings' || timbre === 'solina' ? 'sawtooth' : 'triangle', osc3Wave: timbre === 'air' || timbre === 'bell' || timbre === 'shimmer' ? 'sine' : 'triangle',
     detuneSpread: bass ? 2.5 : timbre === 'strings' || timbre === 'solina' ? 14 : timbre === 'air' || timbre === 'shimmer' ? 10 : 4 + movement * 4,
-    subLevel: bass ? 0.35 : timbre === 'warm' ? 0.14 : 0,
-    filterCutoff: bass ? 380 : clamp((timbre === 'air' ? 3400 : timbre === 'bell' ? 5200 : timbre === 'shimmer' ? 3800 : 2500) * (1 - warmth * 0.65) * (1 + drift * 0.35), 180, 6000),
+    subLevel: bass ? 0.38 : timbre === 'warm' ? 0.14 : 0,
+    filterCutoff: bass ? 260 : clamp((timbre === 'air' ? 3400 : timbre === 'bell' ? 5200 : timbre === 'shimmer' ? 3800 : 2500) * (1 - warmth * 0.65) * (1 + drift * 0.35), 180, 6000),
     filterResonance: 0.72, filterEnvAmount: pluck ? 0.28 : 0.08,
     attack: bass ? 0.010 : pluck ? 0.015 : timbre === 'air' ? 0.65 : 1.1,
     decay: pluck ? 0.75 : 2.1, sustain: bass ? 0.78 : pluck ? 0.25 : 0.74,
@@ -130,36 +130,35 @@ export function ambientPatch(layer: JamLayer, session: JamSession, beat = 0, cut
 
   if (bass) {
     if (session.style === 'lofi') {
-      // Real jazz bass / neo-soul / lo-fi: warm triangle fundamental + filtered sawtooth body growl,
-      // plump tactile finger attack, woody pickup resonance, organic tape wow and thick sub foundation.
+      // Warm, subby lo-fi bass: smooth triangle fundamental, sine body & sub weight without mid buzz
       Object.assign(base, {
-        osc1Wave: 'triangle', osc2Wave: 'sawtooth', osc3Wave: 'sine',
-        detuneSpread: 2.5, subLevel: 0.40 + warmth * 0.10,
-        filterCutoff: clamp(380 * (1 + warmth * 0.22) * (1 + drift * 0.18), 160, 950),
-        filterResonance: 1.25, filterEnvAmount: 0.32,
-        attack: 0.010, decay: 0.55, sustain: 0.80, release: 0.26,
-        lfoRate: 0.30 + movement * 0.15, lfoDepth: 0.06 + movement * 0.05,
-        driftAmount: 0.14, voiceSpread: 0, volume: 0.78,
+        osc1Wave: 'triangle', osc2Wave: 'sine', osc3Wave: 'sine',
+        detuneSpread: 1.8, subLevel: 0.42 + warmth * 0.08,
+        filterCutoff: clamp(275 * (1 - warmth * 0.22) * (1 + drift * 0.14), 135, 300),
+        filterResonance: 0.92, filterEnvAmount: 0.18,
+        attack: 0.012, decay: 0.55, sustain: 0.82, release: 0.28,
+        lfoRate: 0.25 + movement * 0.12, lfoDepth: 0.04 + movement * 0.04,
+        driftAmount: 0.12, voiceSpread: 0, volume: 0.78,
       });
     } else if (session.style === 'techno') {
       Object.assign(base, {
-        osc1Wave: 'sawtooth', osc2Wave: 'triangle', osc3Wave: 'sine',
-        detuneSpread: 1.8, subLevel: 0.34,
-        filterCutoff: clamp(320 * (1 - warmth * 0.25) * (1 + drift * 0.2), 140, 750),
-        filterResonance: 1.15, filterEnvAmount: 0.22,
-        attack: 0.008, decay: 0.38, sustain: 0.68, release: 0.16,
-        lfoRate: 0, lfoDepth: 0, driftAmount: 0.05, voiceSpread: 0, volume: 0.74,
+        osc1Wave: 'triangle', osc2Wave: 'sine', osc3Wave: 'sine',
+        detuneSpread: 1.4, subLevel: 0.40,
+        filterCutoff: clamp(245 * (1 - warmth * 0.24) * (1 + drift * 0.16), 125, 295),
+        filterResonance: 0.90, filterEnvAmount: 0.16,
+        attack: 0.010, decay: 0.40, sustain: 0.72, release: 0.18,
+        lfoRate: 0, lfoDepth: 0, driftAmount: 0.04, voiceSpread: 0, volume: 0.76,
       });
     } else {
-      // Ambient / Psybient / Ultimae deep organic sub-bass
+      // Deep organic ambient sub-bass
       Object.assign(base, {
         osc1Wave: 'sine', osc2Wave: 'triangle', osc3Wave: 'sine',
-        detuneSpread: 1.2, subLevel: 0.34,
-        filterCutoff: clamp(360 * (1 - warmth * 0.3) * (1 + drift * 0.15), 150, 800),
-        filterResonance: 0.85, filterEnvAmount: 0.12,
-        attack: 0.024, decay: 1.2, sustain: 0.85, release: 0.45,
-        lfoRate: 0.12 + movement * 0.08, lfoDepth: 0.04 + movement * 0.04,
-        driftAmount: 0.08, voiceSpread: 0, volume: 0.74,
+        detuneSpread: 1.0, subLevel: 0.40,
+        filterCutoff: clamp(240 * (1 - warmth * 0.25) * (1 + drift * 0.14), 120, 290),
+        filterResonance: 0.78, filterEnvAmount: 0.08,
+        attack: 0.026, decay: 1.2, sustain: 0.86, release: 0.48,
+        lfoRate: 0.12 + movement * 0.08, lfoDepth: 0.03 + movement * 0.04,
+        driftAmount: 0.07, voiceSpread: 0, volume: 0.76,
       });
     }
   } else if (timbre === 'warm') {
@@ -355,7 +354,7 @@ export function voiceBudget(layer: JamLayer, lowResource: boolean): [number, num
 /** Runtime coordinating one musical timeline, bounded generators, audio and MIDI. */
 export class JamEngine {
   private static instance: JamEngine | null = null;
-  static getInstance(): JamEngine { return this.instance ||= new JamEngine(createSession('moss-pulse')); }
+  static getInstance(): JamEngine { return this.instance ||= new JamEngine(createSession('subterranean-pulse')); }
   public readonly midi = new WebMidiManager();
   public readonly recorder: AudioRecorder;
   private state: JamSession;
@@ -761,9 +760,26 @@ export class JamEngine {
       const s = layer.settings;
       const isSeamlessAnchor =
         layer.role === 'drone' ||
-        (layer.role === 'bass' && ['pedal', 'infiniteDrone', 'breathingSub', 'fifthPendulum', 'octaveGlide', 'tresilloSub', 'ukGarageSub'].includes(s.bassStyle || 'pedal')) ||
-        (layer.role === 'chords' && s.chordPattern === 'eternalDrone');
-      const gateMult = midiOnly && layer.role !== 'drum' && !isSeamlessAnchor ? clamp(0.30 + session.macros.space * 0.70, 0.25, 1.0) : 1;
+        (layer.role === 'bass' && [
+          'pedal', 'infiniteDrone', 'breathingSub', 'fifthPendulum', 'octaveGlide', 'tresilloSub', 'ukGarageSub',
+          'lofiPocket', 'warmGlide', 'dubSubDrop',
+        ].includes(s.bassStyle || 'pedal')) ||
+        (layer.role === 'chords' && [
+          'eternalDrone', 'analogHorizon', 'fifthDronePad', 'feltVoicing', 'lofiSpread',
+        ].includes(s.chordPattern || ''));
+      const feel: MidiFeelMode = session.midiFeel || 'human';
+      let gateMult = midiOnly && layer.role !== 'drum' && !isSeamlessAnchor
+        ? clamp(0.30 + session.macros.space * 0.70, 0.25, 1.0)
+        : 1;
+      if (layer.role !== 'drum') {
+        if (feel === 'legato') {
+          gateMult = 1.04;
+        } else if (feel === 'tight' && !isSeamlessAnchor) {
+          gateMult = clamp(gateMult * 0.84, 0.2, 1.0);
+        } else if (feel === 'laidBack') {
+          gateMult = isSeamlessAnchor ? 1.02 : clamp(gateMult * 1.15, 0.45, 1.02);
+        }
+      }
       this.midi.scheduleNote(note.channel ?? layer.channel, note.note, midiVelocity, perfTime, duration * gateMult * 1000, layer.id, layer.outputId ?? undefined);
     }
   }
@@ -975,7 +991,7 @@ export class JamEngine {
             const drumOffset = l.role === 'drum' ? offsets.drumProbabilityOffset : 0;
             const arrOffset = this.arrangementMix[l.id]?.densityOffset ?? 0;
             const totalOffset = drumOffset + arrOffset;
-            const needsBassPedal = isBreakdown && l.role === 'bass' && !['pedal', 'breathingSub', 'infiniteDrone'].includes(l.settings.bassStyle || '');
+            const needsBassPedal = isBreakdown && l.role === 'bass' && !['pedal', 'breathingSub', 'infiniteDrone', 'warmGlide'].includes(l.settings.bassStyle || '');
             if (!totalOffset && !needsBassPedal) return l;
             let nextDensity = l.settings.density;
             if (arrOffset !== 0 && l.settings.density > 0) {
@@ -1308,6 +1324,7 @@ export class JamEngine {
     const wasRunning = this.running; this.panic();
     const previous = this.state; this.state = createSession(sceneId, previous.seed);
     this.state.outputMode = previous.outputMode; this.state.globalOutputId = previous.globalOutputId; this.state.lowResource = previous.lowResource; this.state.pinned = previous.pinned; if (previous.pinnedParams) this.state.pinnedParams = sanitizePinnedParams(previous.pinnedParams, this.state);
+    if (!this.state.midiFeel) this.state.midiFeel = previous.midiFeel || 'human';
     this.state.sequencerEnabled = previous.sequencerEnabled ?? true;
     const prevMacroAuto = previous.macroAutomationEnabled ?? false;
     this.state.macroAutomationEnabled = prevMacroAuto;
@@ -2007,6 +2024,51 @@ export class JamEngine {
     };
     this.addChange(`Akkord-Loop: ${labelMap[mode]}`, this.getPosition().beat);
     this.remember('chordLoopMode');
+    this.notify();
+  }
+
+  /** Set harmonic chord voicing family ('triad' | 'sus' | 'open9' | 'lofiOpen' | 'quartal' | 'power' | 'jazz'). */
+  setVoicingFamily(family: VoicingFamily): void {
+    if (!(VOICING_FAMILIES as readonly string[]).includes(family)) return;
+    this.state.voicingFamily = family;
+    if (this.state.chordLoopMode === 'A') {
+      this.state.latchedHarmony = null;
+      this.composer.setLatchedHarmony(null);
+    }
+    this.composer.clearPlans();
+    const updatedHarmony = this.composer.harmonyAt(Math.floor(this.getPosition().beat * 4), this.state);
+    if (this.state.chordLoopMode === 'A') {
+      this.state.latchedHarmony = { degree: updatedHarmony.degree, root: updatedHarmony.root, notes: [...updatedHarmony.notes], name: updatedHarmony.name };
+      this.composer.setLatchedHarmony(updatedHarmony);
+    }
+    if (this.anchors.length) {
+      this.anchors[this.anchors.length - 1].harmony = updatedHarmony;
+    }
+    this.nextChordCache = null;
+    if (this.running) {
+      const fadeTime = this.audio?.getTime() ?? 0;
+      const chordLayer = this.state.layers.find(l => l.role === 'chords');
+      if (chordLayer && !chordLayer.locked && !chordLayer.frozen && !chordLayer.muted) {
+        this.midi.releaseNotesForLayer(chordLayer.id);
+        this.pads.get(chordLayer.id)?.fadeOutAll(fadeTime, 0.16);
+        this.secondaryPads.get(chordLayer.id)?.fadeOutAll(fadeTime, 0.16);
+        (this.primeLayers ??= new Set()).add(chordLayer.id);
+        this.primeSoft = true;
+        this.primeAtNextStep = true;
+      }
+    }
+    this.addChange(`Voicing: ${family}`, this.getPosition().beat);
+    this.remember('voicingFamily');
+    this.notify();
+  }
+
+  /** Set MIDI articulation feel ('human' | 'tight' | 'laidBack' | 'legato'). */
+  setMidiFeel(feel: MidiFeelMode): void {
+    if (!(MIDI_FEEL_MODES as readonly string[]).includes(feel)) return;
+    this.state.midiFeel = feel;
+    this.composer.clearPlans();
+    this.addChange(`MIDI Feel: ${feel}`, this.getPosition().beat);
+    this.remember('midiFeel');
     this.notify();
   }
 
@@ -2847,7 +2909,7 @@ export function validateSession(raw: JamSession): JamSession {
     if (raw.runtime.clipOverride !== undefined) { const override = raw.runtime.clipOverride as { clip?: unknown; originBeat?: unknown }; if (!override || typeof override !== 'object' || typeof override.originBeat !== 'number' || !Number.isFinite(override.originBeat) || override.originBeat < 0 || override.originBeat > 1e9) throw new Error('Ungültige Clip-Position.'); validateClip(override.clip); }
     if (raw.runtime.pendingOverride !== undefined) validateClip(raw.runtime.pendingOverride);
   }
-  const sceneId = typeof raw.sceneId === 'string' ? raw.sceneId : 'dorian-dawn';
+  const sceneId = typeof raw.sceneId === 'string' ? raw.sceneId : 'subterranean-pulse';
   const base = createSession(sceneId, raw.seed); const macros = { ...base.macros };
   for (const name of Object.keys(macros) as MacroName[]) macros[name] = clamp(raw.macros?.[name] ?? macros[name], 0, 1);
   const macroAutomationEnabled = raw.macroAutomationEnabled === true;
@@ -2874,6 +2936,9 @@ export function validateSession(raw: JamSession): JamSession {
     ...(typeof raw.voicingFamily === 'string' && (VOICING_FAMILIES as readonly string[]).includes(raw.voicingFamily)
       ? { voicingFamily: raw.voicingFamily as VoicingFamily }
       : base.voicingFamily ? { voicingFamily: base.voicingFamily } : {}),
+    midiFeel: typeof raw.midiFeel === 'string' && (MIDI_FEEL_MODES as readonly string[]).includes(raw.midiFeel)
+      ? (raw.midiFeel as MidiFeelMode)
+      : (base.midiFeel && (MIDI_FEEL_MODES as readonly string[]).includes(base.midiFeel) ? base.midiFeel : 'human'),
     ...(raw.effectsPatch !== undefined ? { effectsPatch: sanitizeEffectsPatch(raw.effectsPatch) } : {}),
     ...(raw.modRoutes !== undefined ? { modRoutes: sanitizeModRoutes(raw.modRoutes) } : {}),
     ...(raw.pinnedParams !== undefined ? { pinnedParams: sanitizePinnedParams(raw.pinnedParams, base) } : {}),

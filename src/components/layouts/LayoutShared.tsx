@@ -16,7 +16,22 @@ import { ChaosModulatorDeck } from '../jam/ChaosModulatorDeck';
 import { AtmosphereFlow } from '../jam/AtmosphereFlow';
 import { CustomMacroDeck } from '../jam/CustomMacroDeck';
 import { noteName } from '../jam/PianoRoll';
-import type { ChordLoopMode, ChordPace, JamLayer, JamPosition, JamSession, LayerSettings, MacroName } from '../../types/jam';
+import type {
+  BassStyle,
+  ChordLoopMode,
+  ChordPace,
+  ChordPattern,
+  DroneStyle,
+  JamLayer,
+  JamPosition,
+  JamSession,
+  LayerSettings,
+  MacroName,
+  MelodyStyle,
+  MidiFeelMode,
+  RhythmAlgorithm,
+  VoicingFamily,
+} from '../../types/jam';
 import type { MusicalScale } from '../../types';
 import type { UiEdition } from '../../types/ui';
 
@@ -53,110 +68,159 @@ export interface RhythmControlSpec {
   options: Array<{ value: string; label: string }>;
 }
 
+export const VOICING_FAMILY_OPTIONS: Array<{ value: VoicingFamily; label: string }> = [
+  { value: 'triad', label: 'Triad' },
+  { value: 'sus', label: 'Sus2/Sus4' },
+  { value: 'open9', label: 'Open 9th' },
+  { value: 'lofiOpen', label: 'Lo-Fi Open' },
+  { value: 'quartal', label: 'Quartal' },
+  { value: 'power', label: 'Power 5th' },
+  { value: 'jazz', label: 'Jazz 7/9' },
+];
+
+export const MIDI_FEEL_OPTIONS: Array<{ value: MidiFeelMode; label: string }> = [
+  { value: 'human', label: 'Human' },
+  { value: 'tight', label: 'Tight Gate' },
+  { value: 'laidBack', label: 'Laid-Back' },
+  { value: 'legato', label: 'Legato Overlap' },
+];
+
+export function getBassStyleOptions(min = false): Array<{ value: BassStyle; label: string }> {
+  return [
+    { value: 'pedal', label: 'Pedal Sub (Legato)' },
+    { value: 'infiniteDrone', label: min ? 'Infinite Drone' : 'Infinite Drone (Endlos)' },
+    { value: 'breathingSub', label: 'Breathing Sub (Legato)' },
+    { value: 'warmGlide', label: 'Warm Glide (Legato)' },
+    { value: 'lofiPocket', label: min ? 'Lo-Fi Pocket' : 'Lo-Fi Pocket (Frei)' },
+    { value: 'psybientRolling', label: min ? 'Psybient 16th Roll' : 'Psybient 16tel Roll' },
+    { value: 'analogSeq8', label: min ? 'Analog Seq 1/8' : 'Analog-Sequenz 1/8' },
+    { value: 'dubSubDrop', label: min ? 'Dub Sub Drop' : 'Dub Sub-Drop' },
+    { value: 'brokenSub', label: min ? 'Broken Sub' : 'Broken Sub (Synkopiert)' },
+    { value: 'fifthPendulum', label: min ? '5th Pendulum' : 'Quinten-Pendel' },
+    { value: 'octaveGlide', label: min ? 'Octave Glide' : 'Oktav-Wechsel' },
+    { value: 'dubOffbeat', label: 'Dub Offbeat' },
+    { value: 'jazzWalk', label: 'Jazz Walk' },
+    { value: 'syncopatedGroove', label: min ? 'Syncopated' : 'Synkopiert' },
+    { value: 'minimalArp', label: 'Minimal Arp' },
+    { value: 'pulse8', label: '1/8 Pulse' },
+    { value: 'psyRoll', label: '1/16 Roll' },
+    { value: 'berlinSequence', label: min ? 'Analog 16th Seq' : 'Berlin Sequence' },
+    { value: 'tresilloSub', label: 'Tresillo Sub (3+3+2)' },
+    { value: 'acidLine', label: 'Acid 16th Line' },
+    { value: 'ukGarageSub', label: 'UK 2-Step Sub' },
+    { value: 'poly5Bass', label: min ? 'Poly-5 Bass' : 'Polymetrisch 5er' },
+  ];
+}
+
+export function getChordPatternOptions(min = false): Array<{ value: ChordPattern; label: string }> {
+  return [
+    { value: 'pad', label: 'Pad Sustain (Legato)' },
+    { value: 'eternalDrone', label: min ? 'Eternal Drone (Unbroken)' : 'Eternal Drone (Endlos)' },
+    { value: 'fifthDronePad', label: min ? 'Fifth Drone Pad' : 'Quinten-Drone-Pad' },
+    { value: 'wave', label: min ? 'Breathing Wave' : 'Atmende Welle' },
+    { value: 'cathedralChoir', label: min ? 'Cathedral Choir' : 'Kathedral-Chor' },
+    { value: 'feltVoicing', label: min ? 'Felt Voicing' : 'Filz-Voicing (Sanft)' },
+    { value: 'lofiSpread', label: min ? 'Lo-Fi Open Spread' : 'Lo-Fi Weit (Offen)' },
+    { value: 'analogHorizon', label: min ? 'Analog Horizon' : 'Analog-Horizont' },
+    { value: 'sequencerRipple', label: min ? 'Sequencer Ripple' : 'Sequencer-Welle' },
+    { value: 'broken', label: 'Broken Arp' },
+    { value: 'risingArp', label: min ? 'Rising Arp' : 'Aufwärts-Arp' },
+    { value: 'fallingArp', label: min ? 'Falling Arp' : 'Abwärts-Arp' },
+    { value: 'pendulumArp', label: min ? 'Pendulum Arp' : 'Pendel-Arp' },
+    { value: 'pulse', label: 'Gate Pulse' },
+    { value: 'syncopated', label: min ? 'Syncopated' : 'Synkopiert' },
+    { value: 'offbeatEcho', label: 'Offbeat Echo' },
+    { value: 'dubStabDelay', label: min ? 'Dub Stab & Echo' : 'Dub Stab + Echo' },
+    { value: 'euclidean', label: min ? 'Euclidean' : 'Euklidisch' },
+    { value: 'tripletFlow', label: min ? 'Triplet Flow' : 'Triolen-Fluss' },
+    { value: 'cluster', label: 'Cluster Swell' },
+  ];
+}
+
+export function getMelodyStyleOptions(min = false): Array<{ value: MelodyStyle; label: string }> {
+  return [
+    { value: 'motif', label: min ? 'Motif' : 'Motiv (Konstant)' },
+    { value: 'endlessStream', label: min ? 'Endless Stream' : 'Endlos-Melodie' },
+    { value: 'cinematicArc', label: min ? 'Cinematic Arc' : 'Langer Gesangsbogen' },
+    { value: 'pentatonicFlow', label: 'Pentatonic Flow' },
+    { value: 'arpCascade', label: min ? 'Arp Cascade' : 'Arpeggio-Kaskade' },
+    { value: 'callResponse', label: min ? 'Call & Response' : 'Frage & Antwort' },
+    { value: 'berlinLead', label: 'Berlin Lead' },
+    { value: 'ostinato', label: 'Ostinato' },
+    { value: 'bellDrops', label: 'Bell Drops' },
+    { value: 'neoclassical', label: 'Neoclassical' },
+    { value: 'lofiHook', label: 'Lo-Fi Hook' },
+    { value: 'feltPhrase', label: min ? 'Felt Phrase' : 'Filz-Phrase' },
+    { value: 'warmPluckHook', label: min ? 'Warm Pluck Hook' : 'Warmer Pluck-Hook' },
+    { value: 'analogSeq16', label: min ? 'Analog Seq 1/16' : 'Analog-Seq 1/16' },
+    { value: 'filterWaveSeq', label: min ? 'Filter Wave Seq' : 'Filter-Wellen-Seq' },
+    { value: 'dubDelayArp', label: min ? 'Dub Delay Arp' : 'Dub-Delay-Arp' },
+    { value: 'glassHarmonics', label: min ? 'Glass Harmonics' : 'Glas-Obertöne' },
+    { value: 'counterMelody', label: min ? 'Counter Melody' : 'Gegenmelodie' },
+    { value: 'poly7Stream', label: min ? 'Poly-7 Stream' : 'Poly-7-Fluss' },
+    { value: 'off', label: min ? 'Off' : 'Aus' },
+  ];
+}
+
+export function getDroneStyleOptions(min = false): Array<{ value: DroneStyle; label: string }> {
+  return [
+    { value: 'rootFifth', label: min ? 'Root + 5th' : 'Grundton + Quinte' },
+    { value: 'rootOctave', label: min ? 'Root + Oct' : 'Grundton + Oktave' },
+    { value: 'pedalTonic', label: 'Pedal Tonic' },
+    { value: 'shiftingFifth', label: 'Shifting 5th' },
+    { value: 'cluster', label: 'Open Cluster' },
+    { value: 'infiniteRibbon', label: min ? 'Infinite Ribbon' : 'Endlos-Band' },
+    { value: 'angelicTriad', label: min ? 'Angelic Triad' : 'Sphären-Dreiklang' },
+    { value: 'subCatharsis', label: 'Sub Catharsis (9th)' },
+    { value: 'quartalStack', label: min ? 'Quartal Stack' : 'Quarten-Stapel' },
+    { value: 'binauralBreath', label: min ? 'Binaural Breath' : 'Binaurales Atmen' },
+    { value: 'evolvingFifths', label: min ? 'Evolving Fifths' : 'Wandelnde Quinten' },
+    { value: 'warmSubBed', label: min ? 'Warm Sub Bed' : 'Warmes Sub-Bett' },
+    { value: 'crystallineHalo', label: min ? 'Crystalline Halo' : 'Kristalliner Halo' },
+    { value: 'darkMonolith', label: min ? 'Dark Monolith' : 'Dunkler Monolith' },
+  ];
+}
+
+export function getDrumRhythmOptions(min = false): Array<{ value: RhythmAlgorithm; label: string }> {
+  return [
+    { value: 'composed', label: min ? 'Composed' : 'Komponiert' },
+    { value: 'euclidean', label: min ? 'Euclidean' : 'Euklidisch' },
+    { value: 'probabilistic', label: min ? 'Probabilistic' : 'Wahrscheinlichkeit' },
+    { value: 'polymetric', label: min ? 'Polymetric' : 'Polymetrisch' },
+    { value: 'markov', label: 'Markov' },
+    { value: 'densityBurst', label: 'Density Burst' },
+    { value: 'fourOnFloor', label: '4-on-Floor' },
+    { value: 'twoStep', label: 'Two-Step UKG' },
+    { value: 'halftime', label: 'Halftime' },
+    { value: 'tribalPoly', label: 'Tribal Poly' },
+    { value: 'minimalClick', label: 'Minimal Click' },
+    { value: 'rolling16', label: 'Rolling 1/16' },
+    { value: 'chillhopBoomBap', label: 'Chillhop Boom-Bap' },
+    { value: 'softDustBeat', label: min ? 'Soft Dust Beat' : 'Weicher Dust-Beat' },
+    { value: 'deepDubPulse', label: min ? 'Deep Dub Pulse' : 'Deep-Dub-Puls' },
+    { value: 'brokenDub', label: 'Broken Dub' },
+    { value: 'psybientGroove', label: min ? 'Psybient Groove' : 'Psybient-Groove' },
+    { value: 'cinematicHeart', label: min ? 'Cinematic Heartbeat' : 'Kino-Herzschlag' },
+    { value: 'shakerFlow16', label: min ? 'Shaker Flow 1/16' : 'Shaker-Fluss 1/16' },
+    { value: 'organicFoley', label: min ? 'Organic Foley' : 'Organische Foley' },
+  ];
+}
+
 export function getLayerRhythmOptions(layer: JamLayer, min = false): RhythmControlSpec {
   const s = layer.settings;
   if (layer.role === 'bass') {
-    return {
-      field: 'bassStyle',
-      value: s.bassStyle || 'pedal',
-      options: [
-        { value: 'pedal', label: 'Pedal Sub (Legato)' },
-        { value: 'infiniteDrone', label: 'Infinite Drone (Endlos)' },
-        { value: 'breathingSub', label: 'Breathing Sub (Legato)' },
-        { value: 'fifthPendulum', label: min ? '5th Pendulum' : 'Quinten-Pendel' },
-        { value: 'octaveGlide', label: min ? 'Octave Glide' : 'Oktav-Wechsel' },
-        { value: 'dubOffbeat', label: 'Dub Offbeat' },
-        { value: 'jazzWalk', label: 'Jazz Walk' },
-        { value: 'syncopatedGroove', label: 'Syncopated' },
-        { value: 'minimalArp', label: 'Minimal Arp' },
-        { value: 'pulse8', label: '1/8 Pulse' },
-        { value: 'psyRoll', label: '1/16 Roll' },
-        { value: 'berlinSequence', label: 'Berlin Sequence' },
-        { value: 'tresilloSub', label: 'Tresillo Sub (3+3+2)' },
-        { value: 'acidLine', label: 'Acid 16th Line' },
-        { value: 'ukGarageSub', label: 'UK 2-Step Sub' },
-        { value: 'poly5Bass', label: min ? 'Poly-5 Bass' : 'Polymetrisch 5er' },
-      ],
-    };
+    return { field: 'bassStyle', value: s.bassStyle || 'pedal', options: getBassStyleOptions(min) };
   }
   if (layer.role === 'chords') {
-    return {
-      field: 'chordPattern',
-      value: s.chordPattern || 'pad',
-      options: [
-        { value: 'pad', label: 'Pad Sustain (Legato)' },
-        { value: 'eternalDrone', label: 'Eternal Drone (Unbroken)' },
-        { value: 'wave', label: 'Breathing Wave' },
-        { value: 'cathedralChoir', label: 'Cathedral Choir' },
-        { value: 'broken', label: 'Broken Arp' },
-        { value: 'risingArp', label: min ? 'Rising Arp' : 'Aufwärts-Arp' },
-        { value: 'fallingArp', label: min ? 'Falling Arp' : 'Abwärts-Arp' },
-        { value: 'pendulumArp', label: min ? 'Pendulum Arp' : 'Pendel-Arp' },
-        { value: 'pulse', label: 'Gate Pulse' },
-        { value: 'syncopated', label: 'Syncopated' },
-        { value: 'offbeatEcho', label: 'Offbeat Echo' },
-        { value: 'euclidean', label: min ? 'Euclidean' : 'Euklidisch' },
-        { value: 'tripletFlow', label: min ? 'Triplet Flow' : 'Triolen-Fluss' },
-        { value: 'cluster', label: 'Cluster Swell' },
-      ],
-    };
+    return { field: 'chordPattern', value: s.chordPattern || 'pad', options: getChordPatternOptions(min) };
   }
   if (layer.role === 'melody') {
-    return {
-      field: 'melodyStyle',
-      value: s.melodyStyle || 'motif',
-      options: [
-        { value: 'motif', label: min ? 'Motif' : 'Motiv (Konstant)' },
-        { value: 'endlessStream', label: min ? 'Endless Stream' : 'Endlos-Melodie' },
-        { value: 'cinematicArc', label: min ? 'Cinematic Arc' : 'Langer Gesangsbogen' },
-        { value: 'pentatonicFlow', label: 'Pentatonic Flow' },
-        { value: 'arpCascade', label: min ? 'Arp Cascade' : 'Arpeggio-Kaskade' },
-        { value: 'callResponse', label: min ? 'Call & Response' : 'Frage & Antwort' },
-        { value: 'berlinLead', label: 'Berlin Lead' },
-        { value: 'ostinato', label: 'Ostinato' },
-        { value: 'bellDrops', label: 'Bell Drops' },
-        { value: 'neoclassical', label: 'Neoclassical' },
-        { value: 'lofiHook', label: 'Lo-Fi Hook' },
-        { value: 'off', label: min ? 'Off' : 'Aus' },
-      ],
-    };
+    return { field: 'melodyStyle', value: s.melodyStyle || 'motif', options: getMelodyStyleOptions(min) };
   }
   if (layer.role === 'drone') {
-    return {
-      field: 'droneStyle',
-      value: s.droneStyle || 'rootFifth',
-      options: [
-        { value: 'rootFifth', label: min ? 'Root + 5th' : 'Grundton + Quinte' },
-        { value: 'rootOctave', label: min ? 'Root + Oct' : 'Grundton + Oktave' },
-        { value: 'pedalTonic', label: 'Pedal Tonic' },
-        { value: 'shiftingFifth', label: 'Shifting 5th' },
-        { value: 'cluster', label: 'Open Cluster' },
-        { value: 'infiniteRibbon', label: min ? 'Infinite Ribbon' : 'Endlos-Band' },
-        { value: 'angelicTriad', label: min ? 'Angelic Triad' : 'Sphären-Dreiklang' },
-        { value: 'subCatharsis', label: 'Sub Catharsis (9th)' },
-        { value: 'quartalStack', label: min ? 'Quartal Stack' : 'Quarten-Stapel' },
-        { value: 'binauralBreath', label: min ? 'Binaural Breath' : 'Binaurales Atmen' },
-      ],
-    };
+    return { field: 'droneStyle', value: s.droneStyle || 'rootFifth', options: getDroneStyleOptions(min) };
   }
-  return {
-    field: 'rhythmAlgorithm',
-    value: s.rhythmAlgorithm || 'composed',
-    options: [
-      { value: 'composed', label: min ? 'Composed' : 'Komponiert' },
-      { value: 'euclidean', label: min ? 'Euclidean' : 'Euklidisch' },
-      { value: 'probabilistic', label: min ? 'Probabilistic' : 'Wahrscheinlichkeit' },
-      { value: 'polymetric', label: min ? 'Polymetric' : 'Polymetrisch' },
-      { value: 'markov', label: 'Markov' },
-      { value: 'densityBurst', label: 'Density Burst' },
-      { value: 'fourOnFloor', label: '4-on-Floor' },
-      { value: 'twoStep', label: 'Two-Step UKG' },
-      { value: 'halftime', label: 'Halftime' },
-      { value: 'tribalPoly', label: 'Tribal Poly' },
-      { value: 'minimalClick', label: 'Minimal Click' },
-      { value: 'rolling16', label: 'Rolling 1/16' },
-    ],
-  };
+  return { field: 'rhythmAlgorithm', value: s.rhythmAlgorithm || 'composed', options: getDrumRhythmOptions(min) };
 }
 
 export function TrackRhythmControls({
@@ -568,6 +632,32 @@ export function HarmonyHeroCard({
             <option value="4-bars">{min ? '4 Bars' : '4 Takte'}</option>
             <option value="8-bars">{min ? '8 Bars' : '8 Takte'}</option>
             <option value="dynamic">{min ? 'Dynamic (1·2·1·4)' : 'Dynamisch'}</option>
+          </select>
+        </label>
+
+        <label className="plugin-inline-field">
+          <span>Voicing</span>
+          <select
+            aria-label={min ? 'Voicing Family' : 'Akkord-Voicing'}
+            value={session.voicingFamily || 'open9'}
+            onChange={e => engine.setVoicingFamily(e.target.value as VoicingFamily)}
+          >
+            {VOICING_FAMILY_OPTIONS.map(opt => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="plugin-inline-field">
+          <span>{min ? 'MIDI Feel' : 'MIDI-Feel'}</span>
+          <select
+            aria-label={min ? 'MIDI Feel' : 'MIDI-Spielgefühl'}
+            value={session.midiFeel || 'human'}
+            onChange={e => engine.setMidiFeel(e.target.value as MidiFeelMode)}
+          >
+            {MIDI_FEEL_OPTIONS.map(opt => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
           </select>
         </label>
 

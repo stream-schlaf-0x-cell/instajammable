@@ -34,7 +34,7 @@ export const SEQUENCE_TEMPLATES: SequenceTemplate[] = [
   },
   {
     id: 'cbl-journey',
-    name: 'CBL Psybient Journey',
+    name: '7/8 Psybient Journey',
     description: 'Atmosphärischer Einstieg, hypnotischer 7/8 Beat, tiefe Pause und voller Ausbruch.',
     blocks: [
       { section: 'silent', bars: 8, label: '8T Psybient Pad Drift', macroTargets: { movement: 0.28, density: 0.25, warmth: 0.65, space: 0.82 } },
@@ -58,7 +58,7 @@ export const SEQUENCE_TEMPLATES: SequenceTemplate[] = [
   {
     id: 'lofi-pocket',
     name: 'Lo-Fi Chillhop Pocket',
-    description: '8 Takte entspannter Beat, 4 Takte Rhodes-Breakdown, 8 Takte voller Soul-Chorus, 4 Takte Vinyl-Ausklang.',
+    description: '8 Takte entspannter Beat, 4 Takte E-Piano-Breakdown, 8 Takte voller Soul-Chorus, 4 Takte Vinyl-Ausklang.',
     blocks: [
       { section: 'groove', bars: 8, label: '8T Voller Groove', macroTargets: { movement: 0.38, density: 0.56, warmth: 0.76, space: 0.52 } },
       { section: 'breakdown', bars: 4, label: '4T Breakdown (Drums aus)', macroTargets: { movement: 0.28, density: 0.30, warmth: 0.80, space: 0.74 } },
@@ -79,10 +79,16 @@ export function createSequenceForTemplate(templateId: string): SequenceBlock[] {
 export function createSceneSequence(sceneId: string, style: JamStyle): SequenceBlock[] {
   if (style === 'lofi') return createSequenceForTemplate('lofi-pocket');
   if (style === 'techno') return createSequenceForTemplate('minimal-dub');
-  if (['symphonic-dawn', 'cathedral-adagio', 'nils-felt-hall', 'eno-apollo-zero', 'still-water', 'night-orbit', 'rain-window'].includes(sceneId)) {
+  if ([
+    'obsidian-monolith', 'zero-gravity-veil', 'glacier-chapel', 'tidal-sanctuary',
+    'symphonic-dawn', 'cathedral-adagio', 'nils-felt-hall', 'eno-apollo-zero', 'still-water', 'night-orbit', 'rain-window', 'tidal-glass',
+  ].includes(sceneId)) {
     return createSequenceForTemplate('slow-symphonic');
   }
-  if (['cbl-hydroponic', 'cbl-interloper', 'cbl-carbon-oasis', 'solar-fields-orbit', 'moss-pulse', 'ultimae-drift'].includes(sceneId)) {
+  if ([
+    'subterranean-pulse', 'amber-sequencer', 'biosphere-bloom', 'orbital-echoes',
+    'cbl-hydroponic', 'cbl-interloper', 'cbl-carbon-oasis', 'solar-fields-orbit', 'moss-pulse', 'ultimae-drift', 'dorian-dawn', 'jon-hopkins-pulse',
+  ].includes(sceneId)) {
     return createSequenceForTemplate('cbl-journey');
   }
   return createSequenceForTemplate('four-bars-flow');

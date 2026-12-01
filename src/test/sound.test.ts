@@ -109,22 +109,41 @@ test('atmosphere, flow and pump settings are validated and survive a session rou
   assert.ok(ATMOSPHERE_KINDS.includes('sample'));
 });
 
-test('deep techno scenes lay a four-on-the-floor kick, off-beat hats and an off-beat sub', () => {
-  for (const id of ['deep-dub', 'night-rumble']) {
+test('deep techno scenes lay a four-on-the-floor kick, off-beat hats and an off-beat sub, while broken dub anchors [0,6,10]', () => {
+  for (const id of ['echo-chamber', 'fog-harbor-4am']) {
     const session = createSession(id, 11); assert.equal(session.style, 'techno'); const composer = new JamComposer(); const notes: Array<{ layerId: string; step: number }> = [];
     for (let step = 0; step < 16 * 8; step++) for (const n of composer.planStep(step, session)) notes.push({ layerId: n.layerId, step });
     for (let bar = 0; bar < 8; bar++) { for (const pos of [0, 4, 8, 12]) { const kick = notes.some(n => n.layerId === 'kick' && n.step === bar * 16 + pos); if (pos === 0) assert.ok(kick, `${id} bar ${bar} downbeat kick`); } }
     const kickPositions = new Set(notes.filter(n => n.layerId === 'kick').map(n => n.step % 16)); for (const pos of [0, 4, 8, 12]) assert.ok(kickPositions.has(pos), `${id} kick at ${pos}`);
     assert.ok(notes.filter(n => n.layerId === 'hihat' && [2, 6, 10, 14].includes(n.step % 16)).length >= 20, `${id} off-beat hats`);
-    const bass = notes.filter(n => n.layerId === 'bass'); assert.ok(bass.length > 0 && bass.every(n => [2, 6, 10, 14].includes(n.step % 16)), `${id} bass sits between kicks`);
+    const bass = notes.filter(n => n.layerId === 'bass');
+    if (id === 'echo-chamber') {
+      assert.ok(bass.length > 0 && bass.every(n => [2, 6, 10, 14].includes(n.step % 16)), `${id} bass sits cleanly on off-beats`);
+    } else {
+      assert.ok(bass.length > 0 && bass.every(n => n.step % 4 !== 0), `${id} rolling bass sits between 4/4 kicks`);
+    }
     assert.ok(notes.some(n => n.layerId === 'chords'), `${id} has chord stabs`);
+  }
+  {
+    const id = 'submerged-transit';
+    const session = createSession(id, 11); assert.equal(session.style, 'techno'); const composer = new JamComposer(); const notes: Array<{ layerId: string; step: number }> = [];
+    for (let step = 0; step < 16 * 8; step++) for (const n of composer.planStep(step, session)) notes.push({ layerId: n.layerId, step });
+    const kickPositions = new Set(notes.filter(n => n.layerId === 'kick').map(n => n.step % 16));
+    for (const pos of [0, 6, 10]) assert.ok(kickPositions.has(pos), `${id} broken dub kick at ${pos}`);
+    const bassPositions = new Set(notes.filter(n => n.layerId === 'bass').map(n => n.step % 16));
+    assert.ok(bassPositions.has(0) && bassPositions.has(10), `${id} dubSubDrop bass hits downbeat and offbeat sub`);
   }
   assert.equal(holdBarsFor('techno'), 4); assert.equal(holdBarsFor('lofi'), 2);
 });
 
 test('calm scenes are drum-free and the ambient melody sustains into the next onset', () => {
-  for (const id of ['still-water', 'rain-window']) { const s = createSession(id); assert.ok(s.layers.filter(l => l.role === 'drum').every(l => l.muted), id); assert.equal(s.atmosphere!.kind === 'off', false); }
-  const session = createSession('ultimae-drift', 5); session.layers.forEach(l => { l.muted = l.id !== 'melody'; }); const composer = new JamComposer(); const notes: Array<{ step: number; durationBeats: number }> = [];
+  for (const id of ['harbor-dusk', 'tidal-sanctuary', 'still-water', 'rain-window']) {
+    const s = createSession(id);
+    assert.ok(s.layers.filter(l => l.role === 'drum').every(l => l.muted), id);
+    assert.equal(s.atmosphere?.kind === 'off', false);
+    assert.equal(s.atmosphere?.level, 0.05, `${id} defaults atmosphere level to 0.05`);
+  }
+  const session = createSession('orbital-echoes', 5); session.layers.forEach(l => { l.muted = l.id !== 'melody'; }); const composer = new JamComposer(); const notes: Array<{ step: number; durationBeats: number }> = [];
   for (let step = 0; step < 16 * 16; step++) for (const n of composer.planStep(step, session)) notes.push({ step, durationBeats: n.durationBeats });
   assert.ok(notes.length > 8); assert.ok(new Set(notes.map(n => n.step % 16)).size >= 3, 'melody uses more than one rhythmic position');
   assert.ok(notes.some(n => n.durationBeats > 1), 'ambient melody notes are long');

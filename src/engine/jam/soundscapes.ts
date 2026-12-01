@@ -43,9 +43,9 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
   },
   {
     id: 'cbl-wash',
-    name: 'CBL Hydroponic Horizon',
-    subtitle: 'Carbon Based Lifeforms Dual-Pad & Tape-Delay',
-    description: 'Schwebendes CBL-Wash-Pad (Chord A) verwoben mit 70s Solina String-Machine (Chord B) und getapptem Analog-Delay.',
+    name: 'Hydroponic Horizon',
+    subtitle: 'Analog Wash Dual-Pad & Tape-Delay',
+    description: 'Schwebendes Analog-Wash-Pad (Chord A) verwoben mit 70s String-Ensemble (Chord B) und getapptem Analog-Delay.',
     chordTimbre: 'wash',
     secondaryTimbre: 'solina',
     secondaryVolume: 0.58,
@@ -58,11 +58,11 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
     atmosphere: { kind: 'tape', level: 0, tone: 0.50, movement: 0.45 },
     macros: { space: 0.82, warmth: 0.68, density: 0.48, movement: 0.45 },
     effects: { reverbSize: 0.86, reverbDecay: 6.4, reverbMix: 0.44, delayFeedback: 0.54, delayFlutter: 0.14 },
-    tags: ['CBL', 'Psybient', 'Dual-Chord', 'Ultimae']
+    tags: ['Psybient', 'Dual-Chord', 'Analog', 'Tape']
   },
   {
     id: 's1gns-nebula',
-    name: 'S1gns Of L1fe Nebula',
+    name: 'Deep Space Nebula',
     subtitle: 'Ätherischer Shimmer-Schleier & Deep Space',
     description: 'Feinste kristalline Shimmer-Fläche (Chord A) mit atmendem Air-Chor (Chord B) in unendlicher kosmischer Weite.',
     chordTimbre: 'shimmer',
@@ -77,13 +77,13 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
     atmosphere: { kind: 'air', level: 0, tone: 0.64, movement: 0.46 },
     macros: { space: 0.92, warmth: 0.58, density: 0.40, movement: 0.42 },
     effects: { reverbSize: 0.96, reverbDecay: 8.8, reverbMix: 0.54, delayFeedback: 0.52 },
-    tags: ['S1gns Of L1fe', 'Ätherisch', 'Shimmer', 'Space Ambient']
+    tags: ['Ätherisch', 'Shimmer', 'Space Ambient']
   },
   {
     id: 'asura-monolith',
-    name: 'Asura Power Monolith',
-    subtitle: 'Mächtige Quint-Drones & Solina-Ensemble',
-    description: 'Dronig-mächtiges Analog-Fundament (Root + Solina) mit reinen Quinten, tiefem Sub-Druck und majestätischem Dom-Raum.',
+    name: 'Obsidian Power Monolith',
+    subtitle: 'Mächtige Quint-Drones & String-Ensemble',
+    description: 'Dronig-mächtiges Analog-Fundament (Root + Ensemble) mit reinen Quinten, tiefem Sub-Druck und majestätischem Dom-Raum.',
     chordTimbre: 'solina',
     secondaryTimbre: 'root',
     secondaryVolume: 0.65,
@@ -96,7 +96,7 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
     atmosphere: { kind: 'tape', level: 0, tone: 0.44, movement: 0.40 },
     macros: { space: 0.85, warmth: 0.76, density: 0.52, movement: 0.34 },
     effects: { reverbSize: 0.90, reverbDecay: 7.2, reverbMix: 0.46, masterDrive: 0.14 },
-    tags: ['Asura', 'Dronig & Mächtig', 'Solina', 'Deep']
+    tags: ['Dronig & Mächtig', 'Quint-Drone', 'Deep']
   },
   {
     id: 'crystal-glass',
@@ -115,13 +115,13 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
     atmosphere: { kind: 'air', level: 0, tone: 0.66, movement: 0.40 },
     macros: { space: 0.86, warmth: 0.50, density: 0.38, movement: 0.40 },
     effects: { reverbSize: 0.90, reverbDecay: 7.5, reverbMix: 0.48 },
-    tags: ['Kristallin', 'Spotify Ambient', 'Celeste', 'Fein']
+    tags: ['Kristallin', 'Ambient', 'Celeste', 'Fein']
   },
   {
     id: 'solina-vintage',
-    name: 'Cell · Vintage Solina Strings',
-    subtitle: 'Eminent 310 Schmelz & Warmer Analog-Teppich',
-    description: 'Klassische 70s String-Machine (Chord A) mit warmem Juno-Pad (Chord B), sanfter Bandsättigung und seidigem Höhen-Roll-Off.',
+    name: 'Vintage 70s String Ensemble',
+    subtitle: 'Analoger BBD-Schmelz & Warmer Pad-Teppich',
+    description: 'Klassische 70s String-Machine (Chord A) mit warmem Analog-Pad (Chord B), sanfter Bandsättigung und seidigem Höhen-Roll-Off.',
     chordTimbre: 'solina',
     secondaryTimbre: 'warm',
     secondaryVolume: 0.55,
@@ -134,12 +134,12 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
     atmosphere: { kind: 'vinyl', level: 0, tone: 0.45, movement: 0.35 },
     macros: { space: 0.74, warmth: 0.80, density: 0.50, movement: 0.34 },
     effects: { reverbSize: 0.80, reverbDecay: 5.6, reverbMix: 0.40, masterDrive: 0.14 },
-    tags: ['Cell', 'Solina', 'Tape', 'Warm']
+    tags: ['String-Machine', 'Tape', 'Warm', 'Analog']
   },
   {
     id: 'rainy-rhodes',
-    name: 'Kupla & No Spirit · Cozy Keys',
-    subtitle: 'Warmes Filz-Piano, Rhodes & Shimmer-Bett',
+    name: 'Rainy Warm Keys',
+    subtitle: 'Warmes Filz-Piano, E-Piano & Shimmer-Bett',
     description: 'Intime Chillhop-Septakkorde auf warmen Keys (Chord A), unterlegt von einem hauchzarten Celeste/Air-Teppich (Chord B) bei sanftem Fensterregen.',
     chordTimbre: 'keys',
     secondaryTimbre: 'celeste',
@@ -153,12 +153,12 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
     atmosphere: { kind: 'rain', level: 0, tone: 0.52, movement: 0.35 },
     macros: { space: 0.56, warmth: 0.76, density: 0.52, movement: 0.38 },
     effects: { reverbSize: 0.64, reverbDecay: 3.8, reverbMix: 0.32, delayFlutter: 0.16 },
-    tags: ['Kupla', 'No Spirit', 'Chillhop', 'Cozy']
+    tags: ['Chillhop', 'Cozy', 'Keys', 'Rain']
   },
   {
     id: 'aes-dana-dub',
-    name: 'Aes Dana Dub Chamber',
-    subtitle: 'Ultimae Dub-Chords & Schwebender Air-Pad-Hintergrund',
+    name: 'Deep Dub Chamber',
+    subtitle: 'Gefilterte Dub-Chords & Schwebender Air-Pad-Hintergrund',
     description: 'Gefilterte Moll-Stabs (Chord A) in endlosen rhythmischen Tape-Echos, getragen von einer feinen Air-Fläche (Chord B).',
     chordTimbre: 'dub',
     secondaryTimbre: 'air',
@@ -172,7 +172,7 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
     atmosphere: { kind: 'tape', level: 0, tone: 0.40, movement: 0.42 },
     macros: { space: 0.78, warmth: 0.68, density: 0.56, movement: 0.42 },
     effects: { reverbSize: 0.86, reverbDecay: 5.8, reverbMix: 0.40, delayFeedback: 0.58 },
-    tags: ['Aes Dana', 'Deep Dub', 'Echo', 'Ultimae']
+    tags: ['Deep Dub', 'Echo', 'Tape', 'Techno']
   },
   {
     id: 'sacral-choir',

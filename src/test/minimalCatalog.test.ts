@@ -25,7 +25,7 @@ import {
 } from '../engine/jam/minimalCatalog';
 
 const FORBIDDEN_MINIMAL =
-  /[äöüÄÖÜß]|\b(cbl|carbon based|s1gns|asura|aes dana|kupla|no spirit|ultimae|frahm|hopkins|solar fields|brian eno|steve reich|dilla|chilledcow|cell|spotify|vangelis|koan|groß|streich|hölzern|schwebend|klangwelt|takte|und|mit|für|auf|aus|einem|einer|eine|sanft|tiefe|hauchzart|kathedrale|dreck|klang|makro|makros|spuren|spur|effekte|jaco|motown)\b/i;
+  /[äöüÄÖÜß]|\b(cbl|carbon based|ascendant|s1gns|asura|aes dana|kupla|no spirit|ultimae|frahm|hopkins|solar fields|brian eno|eno|max cooper|nils|autechre|steve reich|dilla|chilledcow|cell|spotify|vangelis|koan|olafur|ólafur|arnalds|groß|streich|hölzern|schwebend|klangwelt|takte|und|mit|für|auf|aus|einem|einer|eine|sanft|tiefe|hauchzart|kathedrale|dreck|klang|makro|makros|spuren|spur|effekte|jaco|motown)\b/i;
 
 function assertCleanEnglish(label: string, values: string[]): void {
   for (const v of values) {
@@ -113,6 +113,8 @@ test('minimalCatalog dynamic labels, categories, timbres, drum models, clips and
   const clipTitles = [
     'Berlin 4AM Dub · 8.0 Takte',
     'Dorian Dawn · Vorschau',
+    'Fog Harbor 4AM · 8.0 Takte',
+    'Amber Sequencer · Vorschau',
     'Aufnahme 4.0 Takte',
   ];
   for (const title of clipTitles) {
@@ -127,6 +129,10 @@ test('minimalCatalog dynamic labels, categories, timbres, drum models, clips and
     'Bearbeitete Phrase übernommen',
     'Arrangement: ⚡ Buildup gestartet (Drop in 4 Takten)',
     'Effekt-Kette: Modus Parallel',
+    'Akkord-Voicing: lofiOpen',
+    'MIDI-Feel: legato',
+    'Voicing: lofiOpen',
+    'MIDI Feel: legato',
     'Chords Zufalls-Sound · Solar Fields Space',
     '🎲 Radical Random · Deep Space',
   ];
